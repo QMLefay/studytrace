@@ -1,0 +1,322 @@
+{
+ "course_title": "Linear Regression and Gradient Descent",
+ "topics": [
+  {
+   "name": "Linear Regression Basics",
+   "summary": "Linear regression models a continuous target as a weighted sum of input features combined with a bias term. It uses mean squared error (MSE) as the primary loss function to measure the average squared difference between predictions and actual values.",
+   "prerequisites": [],
+   "flashcards": [
+    {
+     "front": "What is the linear regression equation?",
+     "back": "y_hat = w^T x + b"
+    },
+    {
+     "front": "What does MSE stand for and what does it do?",
+     "back": "Mean squared error; it measures the average of (y_hat - y)^2 over training examples."
+    },
+    {
+     "front": "Why does MSE penalize large errors more than small errors?",
+     "back": "Because the errors are squared."
+    },
+    {
+     "front": "What are w and b in linear regression?",
+     "back": "The weights (w) and bias (b) learned from data."
+    },
+    {
+     "front": "What is y_hat?",
+     "back": "The target predicted by the model."
+    }
+   ],
+   "quiz": [
+    {
+     "question": "What is the primary loss function used in linear regression according to the material?",
+     "options": [
+      "Mean Absolute Error",
+      "Cross-Entropy Loss",
+      "Mean Squared Error",
+      "Hinge Loss"
+     ],
+     "answer_index": 2,
+     "explanation": "The text states that the most common loss is mean squared error (MSE).",
+     "difficulty": "easy"
+    },
+    {
+     "question": "How does MSE penalize large errors compared to small errors?",
+     "options": [
+      "Less than small errors",
+      "More than small errors",
+      "Equally to small errors",
+      "It does not penalize errors"
+     ],
+     "answer_index": 1,
+     "explanation": "MSE penalizes large errors more than small ones because errors are squared.",
+     "difficulty": "medium"
+    }
+   ]
+  },
+  {
+   "name": "Closed-Form Solution",
+   "summary": "The closed-form solution, or normal equation, calculates the exact optimal weights directly without iteration. However, it is computationally expensive with a time complexity of O(d^3) and fails if the matrix X^T X is singular.",
+   "prerequisites": [
+    "Linear Regression Basics"
+   ],
+   "flashcards": [
+    {
+     "front": "What is the formula for the closed-form solution normal equation?",
+     "back": "w = (X^T X)^{-1} X^T y"
+    },
+    {
+     "front": "What is the time complexity cost of the closed-form solution?",
+     "back": "O(d^3) to invert X^T X"
+    },
+    {
+     "front": "What happens to the closed-form solution if X^T X is singular?",
+     "back": "It fails."
+    },
+    {
+     "front": "Is the closed-form solution exact?",
+     "back": "Yes, it is exact."
+    }
+   ],
+   "quiz": [
+    {
+     "question": "What is the computational cost of inverting X^T X in the closed-form solution?",
+     "options": [
+      "O(d)",
+      "O(d^2)",
+      "O(d^3)",
+      "O(log d)"
+     ],
+     "answer_index": 2,
+     "explanation": "The material states it costs O(d^3) to invert X^T X.",
+     "difficulty": "easy"
+    },
+    {
+     "question": "When does the closed-form solution fail?",
+     "options": [
+      "When the learning rate is too large",
+      "When X^T X is singular",
+      "When the features are standardized",
+      "When R^2 equals 1"
+     ],
+     "answer_index": 1,
+     "explanation": "The closed-form solution fails when X^T X is singular.",
+     "difficulty": "medium"
+    }
+   ]
+  },
+  {
+   "name": "Gradient Descent",
+   "summary": "Gradient descent is an iterative optimization technique that minimizes a loss function by taking steps opposite the gradient direction. The learning rate controls step size, and variations include batch, stochastic, and mini-batch gradient descent.",
+   "prerequisites": [
+    "Linear Regression Basics"
+   ],
+   "flashcards": [
+    {
+     "front": "What is the gradient descent update rule?",
+     "back": "w <- w - eta * grad L(w)"
+    },
+    {
+     "front": "What does the learning rate eta control?",
+     "back": "The step size."
+    },
+    {
+     "front": "What happens if the learning rate eta is too large?",
+     "back": "The loss can diverge or oscillate."
+    },
+    {
+     "front": "What are the three variants of gradient descent mentioned?",
+     "back": "Batch gradient descent, stochastic gradient descent (SGD), and mini-batch gradient descent."
+    },
+    {
+     "front": "Why is mini-batch gradient descent the standard in deep learning?",
+     "back": "Because it balances noise and GPU efficiency."
+    }
+   ],
+   "quiz": [
+    {
+     "question": "Which gradient descent variant uses one example per step and can help escape shallow local minima due to noise?",
+     "options": [
+      "Batch gradient descent",
+      "Stochastic gradient descent (SGD)",
+      "Mini-batch gradient descent",
+      "Closed-form regression"
+     ],
+     "answer_index": 1,
+     "explanation": "Stochastic gradient descent (SGD) uses one example per step: noisy but cheap, and the noise can help escape shallow local minima.",
+     "difficulty": "easy"
+    },
+    {
+     "question": "What is the consequence of setting the learning rate eta too large in gradient descent?",
+     "options": [
+      "Training becomes extremely slow",
+      "The model perfectly fits the validation set",
+      "The loss can diverge or oscillate",
+      "The weights are set exactly to zero"
+     ],
+     "answer_index": 2,
+     "explanation": "If eta is too large the loss can diverge or oscillate.",
+     "difficulty": "medium"
+    }
+   ]
+  },
+  {
+   "name": "Feature Scaling",
+   "summary": "Feature scaling addresses issues caused by features having different numerical ranges, which can make the loss surface elongated. Standardization speeds up convergence by making features comparable and preventing gradient descent from zig-zagging.",
+   "prerequisites": [
+    "Gradient Descent"
+   ],
+   "flashcards": [
+    {
+     "front": "What happens to the loss surface when features have very different ranges?",
+     "back": "The loss surface becomes elongated and gradient descent zig-zags."
+    },
+    {
+     "front": "What is standardization?",
+     "back": "Subtracting the mean and dividing by the standard deviation."
+    },
+    {
+     "front": "What is the purpose of standardization in gradient descent?",
+     "back": "It makes features comparable and speeds up convergence."
+    }
+   ],
+   "quiz": [
+    {
+     "question": "How does standardization transform features?",
+     "options": [
+      "By multiplying by the mean and adding the standard deviation",
+      "By subtracting the mean and dividing by the standard deviation",
+      "By setting negative weights to zero",
+      "By squaring the features and averaging them"
+     ],
+     "answer_index": 1,
+     "explanation": "Standardization is defined as subtracting the mean and dividing by the standard deviation.",
+     "difficulty": "easy"
+    },
+    {
+     "question": "Why do unscaled features cause gradient descent to perform poorly?",
+     "options": [
+      "They make the loss surface elongated, causing gradient descent to zig-zag",
+      "They automatically make the closed-form solution fail by making X^T X singular",
+      "They cause R^2 to drop to zero immediately",
+      "They prevent the model from overfitting"
+     ],
+     "answer_index": 0,
+     "explanation": "When features have very different ranges, the loss surface becomes elongated and gradient descent zig-zags.",
+     "difficulty": "medium"
+    }
+   ]
+  },
+  {
+   "name": "Overfitting and Regularization",
+   "summary": "Overfitting occurs when a model fits training data very well but generalizes poorly to new data. Regularization methods like Ridge (L2) and Lasso (L1) add penalty terms to the loss function to constrain weights, with Lasso capable of performing feature selection.",
+   "prerequisites": [
+    "Linear Regression Basics"
+   ],
+   "flashcards": [
+    {
+     "front": "What is overfitting?",
+     "back": "When a model fits training data very well but generalizes poorly."
+    },
+    {
+     "front": "What does Ridge regression (L2) add to the loss?",
+     "back": "lambda * ||w||^2"
+    },
+    {
+     "front": "What does Lasso regression (L1) add to the loss?",
+     "back": "lambda * ||w||_1"
+    },
+    {
+     "front": "Which regularization method can set some weights exactly to zero?",
+     "back": "Lasso (L1), performing feature selection."
+    },
+    {
+     "front": "How is the regularization strength lambda chosen?",
+     "back": "With a validation set or cross-validation."
+    }
+   ],
+   "quiz": [
+    {
+     "question": "Which regularization technique can set some weights exactly to zero to perform feature selection?",
+     "options": [
+      "Ridge regression (L2)",
+      "Lasso (L1)",
+      "Mean Squared Error",
+      "Batch gradient descent"
+     ],
+     "answer_index": 1,
+     "explanation": "Lasso (L1) adds lambda * ||w||_1 and can set some weights exactly to zero, performing feature selection.",
+     "difficulty": "easy"
+    },
+    {
+     "question": "How is the regularization strength lambda typically chosen?",
+     "options": [
+      "Using the test set exclusively",
+      "By setting it equal to the learning rate eta",
+      "Using a validation set or cross-validation",
+      "By computing the inverse of X^T X"
+     ],
+     "answer_index": 2,
+     "explanation": "The regularization strength lambda is chosen with a validation set or cross-validation.",
+     "difficulty": "medium"
+    }
+   ]
+  },
+  {
+   "name": "Evaluation",
+   "summary": "Proper model evaluation requires splitting data into training, validation, and test sets, with the test set used only once at the end. R^2 is used to measure the fraction of variance in the target variable explained by the model.",
+   "prerequisites": [
+    "Linear Regression Basics",
+    "Overfitting and Regularization"
+   ],
+   "flashcards": [
+    {
+     "front": "What are the three data sets used in evaluation?",
+     "back": "Training, validation, and test sets."
+    },
+    {
+     "front": "When and how often should the test set be used?",
+     "back": "Only once, at the end, to estimate generalization."
+    },
+    {
+     "front": "What does R^2 measure?",
+     "back": "The fraction of variance in y explained by the model."
+    },
+    {
+     "front": "What does an R^2 score of 1 mean?",
+     "back": "A perfect fit."
+    },
+    {
+     "front": "What does an R^2 score of 0 mean?",
+     "back": "No better than predicting the mean."
+    }
+   ],
+   "quiz": [
+    {
+     "question": "What does an R^2 score of 0 indicate about a model?",
+     "options": [
+      "A perfect fit",
+      "No better than predicting the mean",
+      "The model is overfitting",
+      "The learning rate is too large"
+     ],
+     "answer_index": 1,
+     "explanation": "An R^2 of 0 means no better than predicting the mean.",
+     "difficulty": "easy"
+    },
+    {
+     "question": "When is it permissible to use the test set during the model development process?",
+     "options": [
+      "During every step of gradient descent",
+      "To tune the regularization strength lambda",
+      "Only once, at the end, to estimate generalization",
+      "Whenever the validation set results are inconclusive"
+     ],
+     "answer_index": 2,
+     "explanation": "The test set must only be used once, at the end, to estimate generalization.",
+     "difficulty": "medium"
+    }
+   ]
+  }
+ ]
+}
