@@ -21,23 +21,30 @@ jobs:
           if [ -z "$HF_TOKEN" ]; then echo "::warning::HF_TOKEN secret not set, skipping deploy"; exit 0; fi
           pip install -q huggingface_hub
           python - <<'PY'
-          import os
+          import os, sys, traceback
           from huggingface_hub import HfApi
-          api = HfApi(token=os.environ["HF_TOKEN"])
-          user = api.whoami()["name"]
-          repo = f"{user}/studytrace"
-          api.create_repo(repo, repo_type="space", space_sdk="docker", exist_ok=True)
-          if os.environ.get("GEMINI_API_KEY"):
-              api.add_space_secret(repo, "GEMINI_API_KEY", os.environ["GEMINI_API_KEY"])
-          api.upload_folder(
-              repo_id=repo, repo_type="space", folder_path=".",
-              ignore_patterns=[".git/*", ".github/*", "data/*", "runs/*", "frontend/node_modules/*", "frontend/dist/*"],
-              commit_message=f"Deploy {os.environ.get('GITHUB_SHA', '')[:7]}",
-          )
-          # Spaces read their config from README front matter
-          header = "---\ntitle: StudyTrace\nemoji: 📚\ncolorFrom: blue\ncolorTo: green\nsdk: docker\napp_port: 7860\npinned: false\nlicense: mit\nshort_description: Adaptive exam prep with a trained knowledge-tracing model\n---\n\n"
-          api.upload_file(path_or_fileobj=(header + open("README.md").read()).encode(), path_in_repo="README.md",
-                          repo_id=repo, repo_type="space", commit_message="Space config")
-          print(f"Deployed: https://huggingface.co/spaces/{repo}")
-          print(f"::notice title=Deployed::App https://{user.lower()}-studytrace.hf.space | Space https://huggingface.co/spaces/{repo}")
+          def main():
+              api = HfApi(token=os.environ["HF_TOKEN"])
+              user = api.whoami()["name"]
+              repo = f"{user}/studytrace"
+              api.create_repo(repo, repo_type="space", space_sdk="docker", exist_ok=True)
+              if os.environ.get("GEMINI_API_KEY"):
+                  api.add_space_secret(repo, "GEMINI_API_KEY", os.environ["GEMINI_API_KEY"])
+              # Spaces read their config from README front matter (the checkout is disposable)
+              header = "---\ntitle: StudyTrace\nemoji: 📚\ncolorFrom: blue\ncolorTo: green\nsdk: docker\napp_port: 7860\npinned: false\nlicense: mit\nshort_description: Adaptive exam prep with a trained knowledge-tracing model\n---\n\n"
+              readme = open("README.md", encoding="utf-8").read()
+              open("README.md", "w", encoding="utf-8").write(header + readme)
+              api.upload_folder(
+                  repo_id=repo, repo_type="space", folder_path=".",
+                  ignore_patterns=[".git/*", ".github/*", "data/*", "runs/*", "frontend/node_modules/*", "frontend/dist/*"],
+                  commit_message=f"Deploy {os.environ.get('GITHUB_SHA', '')[:7]}",
+              )
+              print(f"Deployed: https://huggingface.co/spaces/{repo}")
+              print(f"::notice title=Deployed::App https://{user.lower()}-studytrace.hf.space | Space https://huggingface.co/spaces/{repo}")
+          try:
+              main()
+          except Exception as e:
+              msg = str(e).replace(os.environ['HF_TOKEN'], '***').replace('\n', ' ')[:600]
+              print(f'::error title=Deploy failed::{type(e).__name__}: {msg}')
+              sys.exit(1)
           PY
