@@ -47,6 +47,14 @@ Two settings:
 
 <!-- results -->
 
+### Calibration
+
+The app shows students the predicted probability directly ("64% chance you get the next one right"), so the numbers have to mean what they say. On 67k held-out predictions, TopicTrace has an **expected calibration error of 0.011**. When it says 70%, students get about 70% right.
+
+<img src="docs/calibration.png" width="420" alt="Reliability diagram: TopicTrace predictions lie close to the diagonal">
+
+Reproduce with `python -m ml.calibration`.
+
 ### Spaced repetition backward from the exam date
 
 Each topic has a memory stability *S* (in days), replayed from its review history in the style of FSRS / Ebbinghaus. Recall decays as `exp(-Δt / S)`. A successful review at low recall grows *S* the most, and a failure shrinks it. Predicted exam-day recall is `p_TopicTrace × exp(-days_until_exam / S)`. The planner:
