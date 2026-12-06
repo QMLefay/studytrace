@@ -111,7 +111,7 @@ export default function Study({ course, store, topics }) {
         <span className="study-count">{i + 1} / {items.length}</span>
       </div>
 
-      <div className="card q-card">
+      <div className="card q-card" key={it.item}>
         <div className="q-meta">
           <span>{it.topic}</span><span className="dot" />
           <span>{KIND_LABEL[it.kind]}</span>
@@ -122,8 +122,12 @@ export default function Study({ course, store, topics }) {
           <Written key={it.item} it={it} geminiKey={store.geminiKey} onRespond={respond} onDone={(ok, frac, hint) => { record(ok, frac, hint); next() }} />
         ) : it.kind === 'card' ? (
           <>
-            <p className="q-text">{it.front}</p>
-            {flipped && <div className="answer">{it.back}</div>}
+            <div key={it.item} className={`flip-card ${flipped ? "flipped" : ""}`} onClick={() => { if (!flipped) { respond(); setFlipped(true) } }}>
+              <div className="flip-inner">
+                <div className="flip-face front" aria-hidden={flipped}><div className="face-label">Question</div><p className="q-text">{it.front}</p></div>
+                <div className="flip-face back" aria-hidden={!flipped}><div className="face-label">Answer</div><p>{it.back}</p></div>
+              </div>
+            </div>
             {!flipped ? (
               <div className="reveal"><button className="btn btn-primary btn-lg btn-block" onClick={() => { respond(); setFlipped(true) }}>Show answer</button></div>
             ) : (

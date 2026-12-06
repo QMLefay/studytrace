@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { addQuestions, getMastery } from '../api.js'
 import { today, topicsWithReviews } from '../store.js'
 import MasteryMap from '../components/MasteryMap.jsx'
+import Orbit3D from '../components/Orbit3D.jsx'
+import Tilt from '../components/Tilt.jsx'
 import Icon from '../components/Icon.jsx'
 import { go } from '../App.jsx'
 import FormatPicker from '../components/FormatPicker.jsx'
@@ -91,6 +93,19 @@ const fmtDate = d => new Date(d + 'T00:00').toLocaleDateString(undefined, { mont
 export default function Course({ course, store }) {
   const [data, setData] = useState(null)
   const [err, setErr] = useState('')
+  const [view, setView] = useState(() => localStorage.getItem('studytrace.mapView') || '2d')
+  const pickView = v => { setView(v); try { localStorage.setItem('studytrace.mapView', v) } catch { /* ignore */ } }
+  const orbit = useMemo(() => {
+    if (!data) return null
+    const byName = Object.fromEntries(data.mastery.map(m => [m.name, m]))
+    const nodes = course.topics.map(t => {
+      const m = byName[t.name] || {}
+      return { id: t.name, label: t.name, status: m.status || 'new', size: 5 + (t.weight || 2) * 1.6,
+        detail: m.status === 'new' ? 'Not started' : `${Math.round((m.p_now || 0) * 100)}% predicted` }
+    })
+    const edges = course.topics.flatMap(t => (t.prerequisites || []).map(p => [p, t.name]))
+    return { nodes, edges }
+  }, [data, course.topics])
   const perDay = store.state.settings.perDay || 4
 
   useEffect(() => {
@@ -133,12 +148,12 @@ export default function Course({ course, store }) {
 
       {err && <div className="alert alert-error" style={{ marginBottom: 20 }}><Icon name="info" size={16} />{err}</div>}
 
-      <div className="card stats">
+      <Tilt max={2} className="card stats">
         <div className="stat"><div className="label">Days to exam</div><div className="value">{data ? data.days_left : '–'}</div><div className="sub">{fmtDate(course.examDate)}</div></div>
         <div className="stat"><div className="label">Topics solid</div><div className="value">{data ? `${counts.solid || 0}/${data.mastery.length}` : '–'}</div><div className="sub">{counts.shaky || 0} shaky · {counts.weak || 0} weak</div></div>
         <div className="stat"><div className="label">Course mastery</div><div className="value">{readiness === null ? '–' : `${Math.round(readiness * 100)}%`}</div><div className="sub">model estimate, all topics</div></div>
         <div className="stat"><div className="label">Recent accuracy</div><div className="value">{recentAcc === null ? '–' : `${Math.round(recentAcc * 100)}%`}</div><div className="sub">last {recent.length} answers</div></div>
-      </div>
+      </Tilt>
 
       {!data && !err && <div className="card card-pad muted">Calculating your mastery…</div>}
 
@@ -147,7 +162,13 @@ export default function Course({ course, store }) {
           <FormatPanel course={course} store={store} />
           <section className="card">
             <div className="card-head">
-              <h2>Mastery map</h2>
+              <div className="row" style={{ gap: 12 }}>
+                <h2>Mastery map</h2>
+                <div className="view-switch" role="tablist" aria-label="Map view">
+                  <button role="tab" aria-selected={view === '2d'} className={view === '2d' ? 'on' : ''} onClick={() => pickView('2d')}>Map</button>
+                  <button role="tab" aria-selected={view === '3d'} className={view === '3d' ? 'on' : ''} onClick={() => pickView('3d')}>3D</button>
+                </div>
+              </div>
               <div className="legend">
                 <span><i style={{ background: 'var(--solid)' }} />Solid ≥ 80%</span>
                 <span><i style={{ background: 'var(--shaky)' }} />Shaky 60–80%</span>
@@ -156,8 +177,17 @@ export default function Course({ course, store }) {
               </div>
             </div>
             <div className="card-body">
-              <p className="hint" style={{ marginBottom: 10 }}>Arrows run from prerequisites to the topics that build on them. Select a topic to practise it.</p>
-              <MasteryMap topics={course.topics} mastery={data.mastery} onPick={n => study([n])} />
+              {view === '3d' ? (
+                <>
+                  <p className="hint" style={{ marginBottom: 6 }}>Drag to turn it. Bigger spheres carry more exam weight; lines join prerequisites. Click a topic to practise it.</p>
+                  <Orbit3D nodes={orbit.nodes} edges={orbit.edges} height={420} onPick={n => study([n.id])} ariaLabel="3D mastery map" />
+                </>
+              ) : (
+                <>
+                  <p className="hint" style={{ marginBottom: 10 }}>Arrows run from prerequisites to the topics that build on them. Select a topic to practise it.</p>
+                  <MasteryMap topics={course.topics} mastery={data.mastery} onPick={n => study([n])} />
+                </>
+              )}
             </div>
           </section>
 

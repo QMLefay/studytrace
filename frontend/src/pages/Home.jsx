@@ -1,9 +1,11 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { uploadCourse } from '../api.js'
 import { newCourse, today } from '../store.js'
 import { go } from '../App.jsx'
 import Icon from '../components/Icon.jsx'
 import FormatPicker from '../components/FormatPicker.jsx'
+import Orbit3D from '../components/Orbit3D.jsx'
+import Tilt from '../components/Tilt.jsx'
 import { ALL_FORMATS } from '../lib/formats.js'
 
 const inDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA') }
@@ -47,7 +49,7 @@ function UploadCard({ store }) {
   const demo = async () => add(await (await fetch('/demo.json')).json(), formats) // the demo has all three formats
 
   return (
-    <form className="card upload-card stack" onSubmit={submit} id="upload">
+    <Tilt as="form" max={3} className="card upload-card stack" onSubmit={submit} id="upload">
       <div>
         <h2>Create a course</h2>
         <p className="muted small" style={{ marginTop: 4 }}>Your file is read in your browser. Only its text is sent to generate questions, and it isn't stored.</p>
@@ -83,7 +85,31 @@ function UploadCard({ store }) {
       <p className="small muted" style={{ textAlign: 'center' }}>
         No notes to hand? <button type="button" className="link-btn" onClick={demo}>Open a demo course</button>
       </p>
-    </form>
+    </Tilt>
+  )
+}
+
+// A sample course for the landing scene: topics coloured by mastery, linked by prerequisites.
+const DEMO_TOPICS = [
+  ['Vectors', 'solid'], ['Matrices', 'solid'], ['Derivatives', 'solid'], ['Probability', 'shaky'],
+  ['Linear regression', 'solid'], ['Loss functions', 'solid'], ['Gradient descent', 'shaky'], ['Learning rate', 'weak'],
+  ['Feature scaling', 'solid'], ['Normal equation', 'shaky'], ['Overfitting', 'weak'], ['Regularization', 'weak'],
+  ['Cross-validation', 'new'], ['Logistic regression', 'shaky'], ['Sigmoid', 'solid'], ['Cross-entropy', 'new'],
+  ['Bias–variance', 'new'], ['Precision & recall', 'new'], ['ROC curves', 'new'], ['Softmax', 'new'],
+  ['Neural networks', 'new'], ['Backpropagation', 'new'], ['Chain rule', 'shaky'], ['Mini-batches', 'weak'],
+]
+const DEMO_EDGES = [[0, 1], [1, 4], [2, 5], [5, 6], [6, 7], [4, 9], [1, 9], [4, 8], [4, 10], [10, 11], [10, 12], [3, 13], [14, 13], [13, 15], [10, 16], [13, 17], [17, 18], [13, 19], [19, 20], [20, 21], [22, 21], [2, 22], [6, 23], [6, 20]]
+
+function HeroScene() {
+  const nodes = useMemo(() => DEMO_TOPICS.map(([label, status], i) => ({ id: i, label, status, size: status === 'new' ? 6 : 8.5 })), [])
+  const edges = useMemo(() => DEMO_EDGES, [])
+  return (
+    <div className="hero-scene">
+      <Orbit3D nodes={nodes} edges={edges} height={480} labels={false} stars={160} radius={0.4} ariaLabel="A rotating 3D map of course topics, coloured by mastery" />
+      <div className="float-chip chip-a"><span className="badge solid">Solid</span><b>Linear regression</b><span className="num">91%</span></div>
+      <div className="float-chip chip-b"><span className="badge weak">Weak</span><b>Regularization</b><span className="muted">review today</span></div>
+      <div className="float-chip chip-c"><Icon name="calendar" size={15} /><b>Exam in 12 days</b><span className="muted">plan ready</span></div>
+    </div>
   )
 }
 
@@ -91,7 +117,7 @@ function CourseCard({ c, onDelete }) {
   const left = daysUntil(c.examDate)
   const answered = new Set(c.history.map(h => h.topic)).size
   return (
-    <div className="card course-card">
+    <Tilt className="card course-card">
       <div className="spread" style={{ alignItems: 'flex-start' }}>
         <a href={`#/course/${c.id}`} style={{ color: 'inherit' }}><h3>{c.title}</h3></a>
         <button className="btn btn-ghost btn-sm" onClick={onDelete} aria-label={`Delete ${c.title}`} title="Delete course"><Icon name="trash" size={16} /></button>
@@ -107,33 +133,30 @@ function CourseCard({ c, onDelete }) {
         </span>
         <a className="btn btn-sm" href={`#/course/${c.id}`}>Open <Icon name="arrowRight" size={15} /></a>
       </div>
-    </div>
+    </Tilt>
   )
 }
 
 const RESULTS = [['TopicTrace (ours)', 0.772, true], ['SAKT', 0.558], ['DKT', 0.545], ['PFA', 0.5]]
 
-function Landing() {
+function Landing({ store }) {
   return (
     <>
-      <section className="section">
-        <div className="section-head">
+      <section className="section start">
+        <div>
           <div className="eyebrow">How it works</div>
-          <h2>From lecture notes to an exam plan in three steps</h2>
+          <h2 className="section-title">From lecture notes to an exam plan in three steps</h2>
+          <ol className="step-list">
+            {[
+              ['Upload your notes', 'Slides or notes become topics, prerequisites, flashcards and practice questions in your exam\'s format: multiple choice, short answer, long answer or a mix.'],
+              ['Practise', 'Written answers are marked against the key points an examiner looks for. Every answer updates a trained model of what you know, topic by topic.'],
+              ['Follow the plan', 'Each day you get the topics that will raise your exam-day recall the most, scheduled back from your exam date.'],
+            ].map(([t, d], i) => (
+              <li key={t}><span className="step-n">0{i + 1}</span><div><h3>{t}</h3><p>{d}</p></div></li>
+            ))}
+          </ol>
         </div>
-        <div className="steps">
-          {[
-            ['Upload your notes', 'Slides or notes become topics, prerequisites, flashcards and practice questions in your exam\'s format: multiple choice, short answer, long answer or a mix.'],
-            ['Practise', 'Written answers are marked against the key points an examiner looks for. Every answer updates a trained model of what you know, topic by topic.'],
-            ['Follow the plan', 'Each day you get the topics that will raise your exam-day recall the most, scheduled back from your exam date.'],
-          ].map(([t, d], i) => (
-            <div className="card step" key={t}>
-              <div className="step-n">0{i + 1}</div>
-              <h3>{t}</h3>
-              <p>{d}</p>
-            </div>
-          ))}
-        </div>
+        <UploadCard store={store} />
       </section>
 
       <section className="section proof">
@@ -145,7 +168,7 @@ function Landing() {
           </p>
           <a href="#/model" className="btn" style={{ marginTop: 18 }}>Read the evaluation <Icon name="arrowRight" size={15} /></a>
         </div>
-        <div className="card card-pad">
+        <Tilt className="card card-pad">
           <div className="spread" style={{ marginBottom: 14 }}>
             <h3>Accuracy on unseen topics</h3>
             <span className="hint">AUC, 3 seeds</span>
@@ -160,7 +183,7 @@ function Landing() {
             ))}
           </div>
           <p className="hint" style={{ marginTop: 12 }}>0.50 is random guessing. Axis starts at 0.40.</p>
-        </div>
+        </Tilt>
       </section>
 
       <section className="section">
@@ -170,11 +193,11 @@ function Landing() {
             ['history', 'Protected from loss', 'Saved to durable browser storage, with automatic snapshots you can roll back to.'],
             ['lock', 'Encrypted backups', 'Export a passphrase-protected backup (AES-256) and restore it on any device.'],
           ].map(([icon, t, d]) => (
-            <div key={t} className="step" style={{ padding: '4px 0' }}>
-              <Icon name={icon} size={20} />
+            <Tilt key={t} className="card step">
+              <span className="icon-tile"><Icon name={icon} size={18} /></span>
               <h3>{t}</h3>
               <p>{d}</p>
-            </div>
+            </Tilt>
           ))}
         </div>
       </section>
@@ -215,7 +238,7 @@ export default function Home({ store }) {
           <section className="hero">
             <div>
               <div className="eyebrow">Adaptive exam preparation</div>
-              <h1 style={{ marginTop: 12 }}>Know exactly what to study before your exam.</h1>
+              <h1 style={{ marginTop: 12 }}>Know exactly what to study <span className="accent">before your exam.</span></h1>
               <p className="lede">
                 Upload your lecture notes. StudyTrace writes the flashcards and quizzes, tracks what you've mastered with a trained model, and plans every review back from your exam date.
               </p>
@@ -229,9 +252,9 @@ export default function Home({ store }) {
                 <span><Icon name="check" size={15} /> Progress stays on your device</span>
               </div>
             </div>
-            <UploadCard store={store} />
+            <HeroScene />
           </section>
-          <Landing />
+          <Landing store={store} />
         </>
       )}
 

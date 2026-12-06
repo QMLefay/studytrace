@@ -19,9 +19,24 @@ function useHash() {
 
 export const go = path => { window.location.hash = path }
 
+function useTheme() {
+  const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'light')
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    document.querySelectorAll('meta[name=theme-color]').forEach(m => m.setAttribute('content', theme === 'dark' ? '#0e1014' : '#f7f7f5'))
+  }, [theme])
+  const toggle = () => setTheme(t => {
+    const next = t === 'dark' ? 'light' : 'dark'
+    try { localStorage.setItem('studytrace.theme', next) } catch { /* ignore */ }
+    return next
+  })
+  return [theme, toggle]
+}
+
 export default function App() {
   const store = useStore()
   const hash = useHash()
+  const [theme, toggleTheme] = useTheme()
   const [path, query] = hash.split('?')
   const parts = path.split('/').filter(Boolean)
   const params = new URLSearchParams(query || '')
@@ -43,14 +58,19 @@ export default function App() {
       <header className="topbar">
         <div className="topbar-inner">
           <a href="#/" className="brand"><Logo /> StudyTrace</a>
-          <nav className="nav">
-            <a href="#/" className={`hide-sm ${active('')}`}>Courses</a>
-            <a href="#/model" className={active('model')}>How it works</a>
-            <a href="#/settings" className={active('settings')}>Settings</a>
-          </nav>
+          <div className="topbar-right">
+            <nav className="nav">
+              <a href="#/" className={`hide-sm ${active('')}`}>Courses</a>
+              <a href="#/model" className={active('model')}>How it works</a>
+              <a href="#/settings" className={active('settings')}>Settings</a>
+            </nav>
+            <button className="theme-toggle" onClick={toggleTheme} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}>
+              <span className="flip"><Icon name="moon" size={17} /><Icon name="sun" size={17} /></span>
+            </button>
+          </div>
         </div>
       </header>
-      <main className="container">{page}</main>
+      <main className="container"><div className="page-enter" key={parts[0] || 'home'}>{page}</div></main>
       <footer className="footer">
         <div className="footer-inner">
           <span>Free and open source. Your progress is stored only in this browser.</span>
