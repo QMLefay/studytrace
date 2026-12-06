@@ -52,6 +52,9 @@ def status(p: float, n: int) -> str:
     return "solid" if p >= 0.8 else "shaky" if p >= 0.6 else "weak"
 
 
+WEIGHT_MULT = {1: 0.8, 2: 1.0, 3: 1.3}  # exam weight the AI gave each topic (1 minor .. 3 core)
+
+
 def plan(topics: list[dict], p_kt: dict[str, float], exam: str, today: str | None = None,
          per_day: int = 4) -> dict:
     """topics: [{"name", "prerequisites": [...], "reviews": [{"t", "correct"}]}] in course order."""
@@ -63,7 +66,7 @@ def plan(topics: list[dict], p_kt: dict[str, float], exam: str, today: str | Non
         S, last = stability(t.get("reviews", []))
         n = len(t.get("reviews", []))
         p = p_kt.get(t["name"], 0.5)
-        state[t["name"]] = {"S": S, "last": last, "p": p, "n": n}
+        state[t["name"]] = {"S": S, "last": last, "p": p, "n": n, "w": WEIGHT_MULT.get(t.get("weight", 2), 1.0)}
         to_exam = (exam_d - last).days if last else None
         p_exam = p * math.exp(-to_exam / S) if last and S else 0.0
         report.append({"name": t["name"], "p_now": round(p, 3), "p_exam": round(p_exam, 3),
@@ -95,6 +98,7 @@ def plan(topics: list[dict], p_kt: dict[str, float], exam: str, today: str | Non
             S_new = s["S"] * (1 + GROWTH * (1 - R)) + 0.5
             gain = s["p"] * (math.exp(-max(left, 0) / S_new) - math.exp(-(left + gap) / s["S"]))
             gain += (1 - s["p"]) * 0.5  # weak topics need practice regardless of decay
+            gain *= s["w"]  # core topics carry more marks, so their reviews are worth more
             if due:
                 reason = "final review before exam" if left <= 1 else ("weak topic" if s["p"] < 0.6 else "due for review")
                 cands.append((gain, name, reason))

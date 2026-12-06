@@ -9,8 +9,6 @@ export const ALL_FORMATS = FORMATS.map(f => f.id)
 export const formatsOf = c => (Array.isArray(c?.formats) && c.formats.length ? c.formats : ['mcq'])
 export const formatLabel = fs => fs.map(f => FORMAT[f]?.short).join(' + ')
 
-// Questions per topic in one session, by how many formats the exam has.
-const MIX = { 1: { mcq: 3, short: 3, long: 1 }, 2: { mcq: 2, short: 2, long: 1 }, 3: { mcq: 2, short: 1, long: 1 } }
 const KIND = { mcq: 'quiz', short: 'short', long: 'long' }
 
 // Recent accuracy per format (written answers count their fraction of marking points).
@@ -27,15 +25,6 @@ export function formatStats(course) {
 export function focusFormat(course) {
   const s = formatStats(course).filter(x => x.answered >= 3 && x.acc < 0.7).sort((a, b) => a.acc - b.acc)
   return formatsOf(course).length > 1 && s.length ? s[0].f : null
-}
-
-export const sessionMix = course => {
-  const fs = formatsOf(course)
-  const m = MIX[fs.length] || MIX[3]
-  const mix = { cards: fs.length === 1 && fs[0] === 'long' ? 2 : 3, ...Object.fromEntries(fs.map(f => [f, m[f]])) }
-  const focus = focusFormat(course)
-  if (focus) mix[focus] += 1 // one extra question per topic in the weakest format
-  return mix
 }
 
 // Which chosen formats have no questions in this course yet.

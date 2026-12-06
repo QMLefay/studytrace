@@ -1,52 +1,54 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { go } from '../App.jsx'
 import Icon from '../components/Icon.jsx'
 import Written from '../components/Written.jsx'
-import { sessionMix } from '../lib/formats.js'
+import { formatsOf } from '../lib/formats.js'
+import { buildSession, mergeQuestions, topUpRequest } from '../lib/session.js'
+import { addQuestions } from '../api.js'
 
-const shuffle = a => a.map(x => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(p => p[1])
 const LETTERS = 'ABCDEF'
-
 const KIND_LABEL = { card: 'Flashcard', quiz: 'Multiple choice', short: 'Short answer', long: 'Long answer' }
-const ORDER = { card: 0, quiz: 1, short: 2, long: 3 }
-
-// Pick items for each topic, least-recently-seen first. The mix follows the course's exam format:
-// flashcards to recall first, then questions in the formats the exam uses.
-function buildSession(course, names) {
-  const mix = sessionMix(course)
-  const lastSeen = {}
-  course.history.forEach((h, i) => { if (h.item) lastSeen[h.item] = i })
-  const items = []
-  for (const name of names) {
-    const t = course.topics.find(x => x.name === name)
-    if (!t) continue
-    const pick = (list, kind, n) => list
-      .map((x, i) => ({ ...x, kind, topic: name, item: `${name}::${kind}::${i}` }))
-      .sort((a, b) => (lastSeen[a.item] ?? -1) - (lastSeen[b.item] ?? -1))
-      .slice(0, n)
-    items.push(
-      ...pick(t.flashcards || [], 'card', mix.cards),
-      ...(mix.mcq ? pick(t.quiz || [], 'quiz', mix.mcq) : []),
-      ...(mix.short ? pick(t.short_answer || [], 'short', mix.short) : []),
-      ...(mix.long ? pick(t.long_answer || [], 'long', mix.long) : []),
-    )
-  }
-  return shuffle(items).sort((a, b) => ORDER[a.kind] - ORDER[b.kind])
-}
 
 export default function Study({ course, store, topics }) {
   const names = (topics || '').split('|').filter(Boolean)
-  const items = useMemo(() => buildSession(course, names), [course.id, topics])
+  const [items, setItems] = useState(null)
+  const [preparing, setPreparing] = useState('')
+  // Build the session once. Topics that have run out of unseen questions get fresh ones first.
+  useEffect(() => {
+    let alive = true
+    ;(async () => {
+      let c = course
+      const req = topUpRequest(c, names)
+      if (req.length) {
+        setPreparing(`Writing fresh questions for ${req.length === 1 ? req[0].name : `${req.length} topics`}`)
+        try {
+          const fmts = formatsOf(c).filter(f => req.some(r => r.counts[f]))
+          const r = await addQuestions(c, fmts, store.geminiKey, req)
+          c = mergeQuestions(c, r.topics)
+          store.updateCourse(course.id, cur => mergeQuestions(cur, r.topics))
+        } catch { /* fall back to the least recently seen questions */ }
+      }
+      if (alive) { setItems(buildSession(c, names)); setPreparing('') }
+    })()
+    return () => { alive = false }
+  }, [course.id, topics])
   const [i, setI] = useState(0)
   const [flipped, setFlipped] = useState(false)
   const [choice, setChoice] = useState(null)
   const [score, setScore] = useState({ right: 0, total: 0 })
-  const it = items[i]
-  const done = i >= items.length
+  const it = items?.[i]
+  const done = !!items && i >= items.length
+  // time from showing an item to the first response (reveal, pick, or check), a signal the model uses
+  const shownAt = useRef(performance.now())
+  const firstResponse = useRef(null)
+  useEffect(() => { shownAt.current = performance.now(); firstResponse.current = null }, [i, items])
+  const respond = () => { if (firstResponse.current === null) firstResponse.current = Math.round(performance.now() - shownAt.current) }
 
-  const record = (correct, frac) => {
-    const h = { topic: it.topic, correct, t: new Date().toISOString(), kind: it.kind, item: it.item }
+  const record = (correct, frac, hint = false) => {
+    respond()
+    const h = { topic: it.topic, correct, t: new Date().toISOString(), kind: it.kind, item: it.item, ms: firstResponse.current }
     if (frac !== undefined) h.score = Math.round(frac * 100) / 100
+    if (hint) h.hint = true
     store.updateCourse(course.id, c => ({ ...c, history: [...c.history, h] }))
     setScore(s => ({ right: s.right + (correct ? 1 : 0), total: s.total + 1 }))
   }
@@ -55,13 +57,13 @@ export default function Study({ course, store, topics }) {
   const answer = k => { if (choice === null && k < it.options.length) { setChoice(k); record(k === it.answer_index) } }
 
   useEffect(() => {
-    if (done) return
+    if (done || !it) return
     const onKey = e => {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.metaKey || e.ctrlKey) return
       if (it.kind === 'short' || it.kind === 'long') return // handled by the written-answer view
       const k = e.key.toLowerCase()
       if (it.kind === 'card') {
-        if (!flipped && (k === ' ' || k === 'enter')) { e.preventDefault(); setFlipped(true) }
+        if (!flipped && (k === ' ' || k === 'enter')) { e.preventDefault(); respond(); setFlipped(true) }
         else if (flipped && k === '1') grade(false)
         else if (flipped && k === '2') grade(true)
       } else {
@@ -74,6 +76,15 @@ export default function Study({ course, store, topics }) {
     return () => window.removeEventListener('keydown', onKey)
   })
 
+  if (!items) return (
+    <div className="study">
+      <div className="card done-card">
+        <div className="eyebrow">Preparing your session</div>
+        <div className="progress-line" style={{ margin: '18px 0 10px' }}><div /></div>
+        <p className="muted small">{preparing ? `${preparing}, so you don't see repeats…` : 'Picking questions…'}</p>
+      </div>
+    </div>
+  )
   if (!items.length) return <div className="card card-pad">No questions for these topics. <a href={`#/course/${course.id}`}>Back to course</a></div>
 
   if (done) {
@@ -108,13 +119,13 @@ export default function Study({ course, store, topics }) {
         </div>
 
         {it.kind === 'short' || it.kind === 'long' ? (
-          <Written key={it.item} it={it} geminiKey={store.geminiKey} onDone={(ok, frac) => { record(ok, frac); next() }} />
+          <Written key={it.item} it={it} geminiKey={store.geminiKey} onRespond={respond} onDone={(ok, frac, hint) => { record(ok, frac, hint); next() }} />
         ) : it.kind === 'card' ? (
           <>
             <p className="q-text">{it.front}</p>
             {flipped && <div className="answer">{it.back}</div>}
             {!flipped ? (
-              <div className="reveal"><button className="btn btn-primary btn-lg btn-block" onClick={() => setFlipped(true)}>Show answer</button></div>
+              <div className="reveal"><button className="btn btn-primary btn-lg btn-block" onClick={() => { respond(); setFlipped(true) }}>Show answer</button></div>
             ) : (
               <div className="grade">
                 <button className="btn btn-lg" onClick={() => grade(false)}><Icon name="x" size={16} /> Didn't know</button>

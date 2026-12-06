@@ -6,7 +6,7 @@ import Icon from './Icon.jsx'
 const words = s => (s.trim().match(/\S+/g) || []).length
 
 // A short- or long-answer question: write, get marked against the key points, adjust the marks, continue.
-export default function Written({ it, geminiKey, onDone }) {
+export default function Written({ it, geminiKey, onDone, onRespond = () => {} }) {
   const long = it.kind === 'long'
   const [text, setText] = useState('')
   const [phase, setPhase] = useState('write') // write | marking | marked
@@ -15,8 +15,11 @@ export default function Written({ it, geminiKey, onDone }) {
   const box = useRef(null)
   useEffect(() => { box.current?.focus() }, [it.item])
 
+  const [askedHelp, setAskedHelp] = useState(false)
   const check = async () => {
-    if (!text.trim()) { setHits(it.key_points.map(() => false)); setNote(null); setPhase('marked'); return }
+    onRespond()
+    if (!text.trim()) {
+      setAskedHelp(true); setHits(it.key_points.map(() => false)); setNote(null); setPhase('marked'); return }
     setPhase('marking')
     try {
       const r = await gradeAnswer(it, text, geminiKey)
@@ -32,7 +35,7 @@ export default function Written({ it, geminiKey, onDone }) {
   const frac = it.key_points.length ? got / it.key_points.length : 0
   const marks = Math.round(frac * (it.marks || it.key_points.length))
   const pass = frac >= PASS
-  const finish = () => onDone(pass, frac)
+  const finish = () => onDone(pass, frac, askedHelp)
 
   useEffect(() => {
     const onKey = e => {

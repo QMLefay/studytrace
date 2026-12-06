@@ -112,7 +112,9 @@
      ],
      "marks": 10
     }
-   ]
+   ],
+   "weight": 3,
+   "size": "medium"
   },
   {
    "name": "Closed-Form Solution",
@@ -223,7 +225,9 @@
      ],
      "marks": 10
     }
-   ]
+   ],
+   "weight": 2,
+   "size": "small"
   },
   {
    "name": "Gradient Descent",
@@ -338,7 +342,9 @@
      ],
      "marks": 10
     }
-   ]
+   ],
+   "weight": 3,
+   "size": "large"
   },
   {
    "name": "Feature Scaling",
@@ -445,7 +451,9 @@
      ],
      "marks": 10
     }
-   ]
+   ],
+   "weight": 1,
+   "size": "small"
   },
   {
    "name": "Overfitting and Regularization",
@@ -560,7 +568,9 @@
      ],
      "marks": 10
     }
-   ]
+   ],
+   "weight": 3,
+   "size": "medium"
   },
   {
    "name": "Evaluation",
@@ -676,7 +686,9 @@
      ],
      "marks": 10
     }
-   ]
+   ],
+   "weight": 2,
+   "size": "medium"
   }
  ],
  "formats": [

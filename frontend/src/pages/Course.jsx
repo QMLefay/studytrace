@@ -5,6 +5,7 @@ import MasteryMap from '../components/MasteryMap.jsx'
 import Icon from '../components/Icon.jsx'
 import { go } from '../App.jsx'
 import FormatPicker from '../components/FormatPicker.jsx'
+import { mergeQuestions } from '../lib/session.js'
 import { FORMAT, focusFormat, formatStats, formatsOf, missingFormats } from '../lib/formats.js'
 
 const TIPS = {
@@ -25,15 +26,7 @@ function FormatPanel({ course, store }) {
     setBusy(true); setErr('')
     try {
       const r = await addQuestions(course, fmts, store.geminiKey)
-      store.updateCourse(course.id, c => ({
-        ...c,
-        topics: c.topics.map(t => {
-          const add = r.topics[t.name] || {}
-          const u = { ...t }
-          for (const [k, v] of Object.entries(add)) u[k] = [...(t[k] || []), ...v]
-          return u
-        }),
-      }))
+      store.updateCourse(course.id, c => mergeQuestions(c, r.topics))
     } catch (e) { setErr(e.message) }
     finally { setBusy(false) }
   }
@@ -104,7 +97,7 @@ export default function Course({ course, store }) {
     setErr('')
     getMastery({
       topics: topicsWithReviews(course),
-      history: course.history.map(h => ({ topic: h.topic, correct: h.correct })),
+      history: course.history.map(h => ({ topic: h.topic, correct: h.correct, ms: h.ms ?? null, hint: !!h.hint })),
       exam_date: course.examDate, today: today(), per_day: perDay,
     }).then(setData).catch(e => setErr(e.message))
   }, [course.history.length, course.examDate, perDay])
@@ -179,7 +172,10 @@ export default function Course({ course, store }) {
                       <tr key={m.name}>
                         <td>
                           <div className="topic-name">{m.name}</div>
-                          <div className="topic-sub">{m.reviews} answer{m.reviews === 1 ? '' : 's'}</div>
+                          <div className="topic-sub">
+                            {m.reviews} answer{m.reviews === 1 ? '' : 's'}
+                            {{ 3: ' · core topic', 1: ' · minor topic' }[course.topics.find(x => x.name === m.name)?.weight] || ''}
+                          </div>
                         </td>
                         <td style={{ width: '32%' }}>
                           {m.status === 'new' ? <span className="hint">Not started</span> : (

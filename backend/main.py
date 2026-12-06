@@ -51,6 +51,7 @@ async def security_headers(request: Request, call_next):
 
 _hits: dict[str, deque] = defaultdict(deque)
 GRADES_PER_HOUR = int(os.environ.get("GRADES_PER_HOUR", "40"))
+QUESTIONS_PER_HOUR = int(os.environ.get("QUESTIONS_PER_HOUR", "20"))
 
 
 def _rate_limit(ip: str, bucket: str = "upload", limit: int | None = None):
@@ -59,7 +60,7 @@ def _rate_limit(ip: str, bucket: str = "upload", limit: int | None = None):
     while q and now - q[0] > 3600:
         q.popleft()
     if len(q) >= limit:
-        what = "AI marking" if bucket == "grade" else "Upload"
+        what = {"grade": "AI marking", "questions": "New-question"}.get(bucket, "Upload")
         raise HTTPException(429, f"{what} limit reached for this hour on the shared AI key. "
                                  "Add your own free Gemini key in Settings to keep going.")
     q.append(now)
@@ -111,17 +112,21 @@ class TopicMaterial(BaseModel):
     name: str = Field(max_length=200)
     summary: str = Field(default="", max_length=4000)
     flashcards: list[Card] = Field(default_factory=list, max_length=30)
+    existing: list[str] = Field(default_factory=list, max_length=150, description="questions to avoid repeating")
+    counts: dict[Format, int] = Field(default_factory=dict)
 
 
 class QuestionsRequest(BaseModel):
-    topics: list[TopicMaterial] = Field(min_length=1, max_length=40)
+    topics: list[TopicMaterial] = Field(min_length=1, max_length=12)
     formats: list[Format] = Field(min_length=1, max_length=3)
 
 
 @app.post("/api/questions")
 def add_questions(req: QuestionsRequest, request: Request, x_gemini_key: str | None = Header(default=None)):
     """Write questions for a newly chosen exam format, from the course's own topics and flashcards."""
-    _check_key(request, x_gemini_key)
+    if any(len(q) > 600 for t in req.topics for q in t.existing):
+        raise HTTPException(400, "Existing questions are too long.")
+    _check_key(request, x_gemini_key, "questions", QUESTIONS_PER_HOUR)
     try:
         return generate_questions([t.model_dump() for t in req.topics], req.formats, x_gemini_key or None)
     except LLMError as e:
@@ -154,12 +159,16 @@ class Review(BaseModel):
 class Topic(BaseModel):
     name: str = Field(max_length=200)
     prerequisites: list[str] = Field(default_factory=list, max_length=50)
+    weight: int = Field(default=2, ge=1, le=3)
     reviews: list[Review] = Field(default_factory=list, max_length=20_000)
 
 
 class Answer(BaseModel):
     topic: str = Field(max_length=200)
     correct: bool
+    ms: int | None = Field(default=None, ge=0, le=86_400_000, description="time to answer")
+    hint: bool = False   # asked to see the answer before trying
+    retry: bool = False
 
 
 class MasteryRequest(BaseModel):

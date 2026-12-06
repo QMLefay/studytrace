@@ -14,9 +14,14 @@ import pandas as pd
 MAX_LEN = 200  # long sequences are cut into windows of this length
 
 
-def load_interactions(path: str) -> pd.DataFrame:
-    d = pd.read_csv(path, encoding="latin1", low_memory=False,
-                    usecols=["order_id", "user_id", "skill_id", "correct"])
+BEHAVIOUR = ["hint", "retry", "rt"]  # per-interaction signals, used only for *past* interactions
+
+
+def load_interactions(path: str, extra: bool = False) -> pd.DataFrame:
+    cols = ["order_id", "user_id", "skill_id", "correct"]
+    if extra:
+        cols += ["hint_count", "attempt_count", "ms_first_response", "skill_name"]
+    d = pd.read_csv(path, encoding="latin1", low_memory=False, usecols=cols)
     d = d.dropna(subset=["skill_id"])
     d["skill_id"] = d["skill_id"].astype(int)
     d = d.drop_duplicates(subset=["order_id", "skill_id"])
@@ -26,18 +31,35 @@ def load_interactions(path: str) -> pd.DataFrame:
     # dense skill index starting at 1 (0 = padding)
     skills = np.sort(d.skill_id.unique())
     d["skill"] = d.skill_id.map({s: i + 1 for i, s in enumerate(skills)})
+    if extra:
+        d["hint"] = (d.hint_count.fillna(0) > 0).astype(np.float32)
+        d["retry"] = (d.attempt_count.fillna(1) > 1).astype(np.float32)
+        # response time relative to the student's own past pace (causal running mean of log seconds)
+        lt = np.log(d.ms_first_response.where(d.ms_first_response > 0).clip(upper=3.6e6) / 1000 + 1)
+        d["_lt"] = lt
+        prev_mean = d.groupby("user_id")["_lt"].transform(lambda x: x.expanding().mean().shift(1))
+        d["rt"] = ((lt - prev_mean).fillna(0).clip(-3, 3) / 3).astype(np.float32)
+        d = d.drop(columns=["_lt"])
     return d.reset_index(drop=True)
 
 
-def to_sequences(d: pd.DataFrame, max_len: int = MAX_LEN):
-    """Return a list of (user_id, skills[np.int64], correct[np.int64]) windows."""
+def skill_names(d: pd.DataFrame) -> dict:
+    """Dense skill index -> its most common name."""
+    return d.groupby("skill").skill_name.agg(lambda x: x.mode().iat[0] if len(x.mode()) else "").to_dict()
+
+
+def to_sequences(d: pd.DataFrame, max_len: int = MAX_LEN, extra: bool = False):
+    """Return a list of (user_id, skills[np.int64], correct[np.int64]) windows,
+    plus behaviour[L,3] float32 as a 4th element when extra=True."""
     seqs = []
     for uid, g in d.groupby("user_id", sort=False):
         s = g.skill.to_numpy(np.int64)
         c = g.correct.to_numpy(np.int64)
+        x = g[BEHAVIOUR].to_numpy(np.float32) if extra else None
         for start in range(0, len(s), max_len):
             if len(s[start:start + max_len]) >= 2:
-                seqs.append((uid, s[start:start + max_len], c[start:start + max_len]))
+                w = slice(start, start + max_len)
+                seqs.append((uid, s[w], c[w]) + ((x[w],) if extra else ()))
     return seqs
 
 
@@ -68,6 +90,11 @@ def pad_batch(seqs, max_len=MAX_LEN):
     S = np.zeros((n, max_len), np.int64)
     C = np.zeros((n, max_len), np.int64)
     M = np.zeros((n, max_len), bool)
-    for i, (_, s, c) in enumerate(seqs):
+    extra = len(seqs[0]) > 3
+    X = np.zeros((n, max_len, len(BEHAVIOUR)), np.float32) if extra else None
+    for i, row in enumerate(seqs):
+        s, c = row[1], row[2]
         S[i, :len(s)], C[i, :len(c)], M[i, :len(s)] = s, c, True
-    return S, C, M
+        if extra:
+            X[i, :len(s)] = row[3]
+    return (S, C, M, X) if extra else (S, C, M)

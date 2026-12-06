@@ -21,14 +21,21 @@ export async function uploadCourse(file, geminiKey, formats, onStage = () => {})
   return post('/api/course', { text: text.slice(0, 120000), filename: file.name, formats }, geminiKey)
 }
 
-// Questions for a newly chosen exam format, written from the course's own topics and flashcards.
-export const addQuestions = (course, formats, geminiKey) => post('/api/questions', {
-  formats,
-  topics: course.topics.slice(0, 40).map(t => ({
+// New questions written from the course's own topics and flashcards: for a newly chosen exam
+// format, or fresh ones when a topic runs out of unseen questions.
+// requests: optional [{name, counts: {format: n}, existing: [question]}] to limit topics and counts.
+export async function addQuestions(course, formats, geminiKey, requests = null) {
+  const want = requests ? Object.fromEntries(requests.map(r => [r.name, r])) : null
+  const topics = course.topics.filter(t => !want || want[t.name]).map(t => ({
     name: t.name, summary: (t.summary || '').slice(0, 4000),
     flashcards: (t.flashcards || []).slice(0, 30).map(c => ({ front: c.front.slice(0, 2000), back: c.back.slice(0, 4000) })),
-  })),
-}, geminiKey)
+    ...(want ? { counts: want[t.name].counts, existing: want[t.name].existing } : {}),
+  }))
+  const chunks = [] // a few topics per request keeps each response fast; chunks run in parallel
+  for (let i = 0; i < topics.length; i += 5) chunks.push(topics.slice(i, i + 5))
+  const results = await Promise.all(chunks.map(c => post('/api/questions', { formats, topics: c }, geminiKey)))
+  return { topics: Object.assign({}, ...results.map(r => r.topics)) }
+}
 
 export const gradeAnswer = (q, answer, geminiKey) =>
   post('/api/grade', { question: q.question, key_points: q.key_points, answer: answer.slice(0, 8000) }, geminiKey)

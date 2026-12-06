@@ -73,10 +73,12 @@ def dist_bucket(dist: torch.Tensor) -> torch.Tensor:
     return torch.clamp(torch.ceil(torch.log2(dist.clamp(min=1).float())).long(), 0, N_DIST - 1)
 
 
-def query_features(S, C, M):
+def query_features(S, C, M, X=None, R=None):
     """ID-free features of each position j, computed from history < j only.
 
-    Returns [B,L,F] float and the same-skill matrix [B,L,L] (bool, i<j).
+    X: optional behaviour [B,L,3] (hint, retry, relative response time) of each interaction.
+    R: optional related-topic matrix [B,L,L] (bool; topic of i is semantically close to topic of j).
+    Returns [B,L,F] float, the same-skill matrix [B,L,L] (bool, i<j) and the causal mask.
     """
     B, L = S.shape
     same = (S[:, :, None] == S[:, None, :])            # [B,j,i]
@@ -98,15 +100,32 @@ def query_features(S, C, M):
     recent = valid & (idx[None, :, None] - idx[None, None, :] <= 10)
     n_rec = recent.sum(-1).float()
     k_rec = (recent.float() * Cf[:, None, :]).sum(-1)
-    feats = torch.stack([
+    cols = [
         torch.log1p(n_same), (k_same + 1) / (n_same + 2), torch.log1p(n_all),
         (k_all + 1) / (n_all + 2), (k_rec + 1) / (n_rec + 2),
         has_last.float(), last_c, gap / N_DIST, (n_same == 0).float(),
-    ], -1)
-    return feats, same_hist, valid
+    ]
+    if X is not None:
+        sh, rc = same_hist.float(), recent.float()
+        hint_same = (sh * X[:, None, :, 0]).sum(-1) / n_same.clamp(min=1)
+        last_rt = torch.gather(X[..., 2], 1, last_i.clamp(min=0)) * has_last
+        rt_rec = (rc * X[:, None, :, 2]).sum(-1) / n_rec.clamp(min=1)
+        help_rec = (rc * X[:, None, :, :2].amax(-1)).sum(-1) / n_rec.clamp(min=1)
+        cols += [hint_same, last_rt, rt_rec, help_rec]
+    if R is not None:
+        rel_hist = (R & valid & ~same_hist).float()
+        n_rel = rel_hist.sum(-1)
+        k_rel = (rel_hist * Cf[:, None, :]).sum(-1)
+        cols += [torch.log1p(n_rel), (k_rel + 1) / (n_rel + 2)]
+    return torch.stack(cols, -1), same_hist, valid
 
 
 N_FEATS = 9
+N_BEHAV = 3
+
+
+def n_feats(behaviour=False, related=False):
+    return N_FEATS + 4 * behaviour + 2 * related
 
 
 class TopicTrace(nn.Module):
@@ -119,34 +138,53 @@ class TopicTrace(nn.Module):
     because keys/values are looked up per relation type, not per pair.
     """
 
-    def __init__(self, d: int = 64, heads: int = 4, layers_mlp: int = 2):
+    def __init__(self, d: int = 64, heads: int = 4, layers_mlp: int = 2,
+                 behaviour: bool = False, related: bool = False):
         super().__init__()
         self.h, self.dk = heads, d // heads
-        self.n_rel = 2 * 2 * N_DIST
-        self.qnet = nn.Sequential(nn.Linear(N_FEATS, d), nn.ReLU(), nn.Linear(d, d))
+        self.behaviour, self.related = behaviour, related
+        self.n_cat = 3 if related else 2          # other / same topic / related topic
+        self.n_rel = 2 * self.n_cat * N_DIST
+        nf = n_feats(behaviour, related)
+        self.qnet = nn.Sequential(nn.Linear(nf, d), nn.ReLU(), nn.Linear(d, d))
         self.krel = nn.Parameter(torch.randn(self.n_rel, d) * 0.1)
         self.vrel = nn.Parameter(torch.randn(self.n_rel, d) * 0.1)
-        mlp = [nn.Linear(d + N_FEATS, d), nn.ReLU(), nn.Dropout(0.1)]
+        if behaviour:  # how each past answer went (hint, retry, pace) shifts both attention and value
+            self.kb = nn.Parameter(torch.randn(N_BEHAV, d) * 0.1)
+            self.vb = nn.Parameter(torch.randn(N_BEHAV, d) * 0.1)
+        mlp = [nn.Linear(d + nf, d), nn.ReLU(), nn.Dropout(0.1)]
         for _ in range(layers_mlp - 1):
             mlp += [nn.Linear(d, d), nn.ReLU(), nn.Dropout(0.1)]
         self.mlp = nn.Sequential(*mlp, nn.Linear(d, 1))
 
-    def forward(self, S, C, M, return_attn: bool = False):
+    def forward(self, S, C, M, X=None, R=None, return_attn: bool = False):
         B, L = S.shape
-        feats, same, valid = query_features(S, C, M)
+        X = X if self.behaviour else None
+        R = R if self.related else None
+        feats, same, valid = query_features(S, C, M, X, R)
         idx = torch.arange(L, device=S.device)
         dist = dist_bucket(idx[:, None] - idx[None, :])                   # [j,i]
-        rel = (C[:, None, :] * 2 + same.long()) * N_DIST + dist[None]     # [B,j,i]
+        cat = same.long()
+        if R is not None:
+            cat = cat + 2 * (R & ~same).long()
+        rel = (C[:, None, :] * self.n_cat + cat) * N_DIST + dist[None]    # [B,j,i]
         q = self.qnet(feats).view(B, L, self.h, self.dk)                  # [B,L,H,dk]
         k = self.krel.view(self.n_rel, self.h, self.dk)
         qk = torch.einsum("bjhd,rhd->bjhr", q, k) / math.sqrt(self.dk)    # [B,L,H,R]
         relx = rel[:, :, None, :].expand(B, L, self.h, L)                 # [B,j,H,i]
         scores = torch.gather(qk, 3, relx)                                # [B,j,H,i]
+        if X is not None:
+            qb = torch.einsum("bjhd,nhd->bjhn", q, self.kb.view(N_BEHAV, self.h, self.dk)) / math.sqrt(self.dk)
+            scores = scores + torch.einsum("bjhn,bin->bjhi", qb, X)
         scores = scores.masked_fill(~valid[:, :, None, :], -1e9)
         a = torch.softmax(scores, -1) * valid[:, :, None, :].any(-1, keepdim=True)
         # aggregate attention mass per relation type, then mix relation values
         mass = torch.zeros(B, L, self.h, self.n_rel, device=S.device).scatter_add_(3, relx, a)
         v = self.vrel.view(self.n_rel, self.h, self.dk)
-        out = torch.einsum("bjhr,rhd->bjhd", mass, v).reshape(B, L, -1)
+        out = torch.einsum("bjhr,rhd->bjhd", mass, v)
+        if X is not None:
+            ab = torch.einsum("bjhi,bin->bjhn", a, X)
+            out = out + torch.einsum("bjhn,nhd->bjhd", ab, self.vb.view(N_BEHAV, self.h, self.dk))
+        out = out.reshape(B, L, -1)
         logit = self.mlp(torch.cat([out, feats], -1)).squeeze(-1)
         return (logit, a) if return_attn else logit

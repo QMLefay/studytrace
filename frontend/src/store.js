@@ -115,6 +115,7 @@ export function topicsWithReviews(course) {
   return course.topics.map(t => ({
     name: t.name,
     prerequisites: t.prerequisites || [],
+    weight: [1, 2, 3].includes(t.weight) ? t.weight : 2,
     reviews: course.history.filter(h => h.topic === t.name).map(h => ({ t: h.t, correct: h.correct })),
   }))
 }

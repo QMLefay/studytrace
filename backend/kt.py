@@ -24,14 +24,32 @@ def model() -> TopicTraceNP:
     return _model
 
 
+def behaviour(history: list[dict]) -> np.ndarray:
+    """[N,3] per answer: asked for help first, needed a retry, and response time relative to the
+    student's own past pace (log seconds minus the running mean of earlier answers), as in training."""
+    X = np.zeros((len(history), 3))
+    total, n = 0.0, 0
+    for i, h in enumerate(history):
+        X[i, 0] = float(bool(h.get("hint")))
+        X[i, 1] = float(bool(h.get("retry")))
+        ms = h.get("ms")
+        if ms and ms > 0:
+            lt = np.log(min(ms, 3.6e6) / 1000 + 1)
+            if n:
+                X[i, 2] = np.clip(lt - total / n, -3, 3) / 3
+            total, n = total + lt, n + 1
+    return X
+
+
 def predict(history: list[dict], topics: list[str]) -> dict[str, dict]:
-    """history: [{"topic": str, "correct": bool}] oldest first.
+    """history: [{"topic": str, "correct": bool, "ms"?: int, "hint"?: bool, "retry"?: bool}] oldest first.
 
     Returns {topic: {"p": prob next answer correct, "evidence": [history indices that
     the model attended to most]}}.
     """
     if not topics:
         return {}
+    Xall = behaviour(history)
     hist = history[-MAX_HIST:]
     offset = len(history) - len(hist)
     ids = {t: i + 1 for i, t in enumerate(sorted({h["topic"] for h in hist} | set(topics)))}
@@ -44,7 +62,9 @@ def predict(history: list[dict], topics: list[str]) -> dict[str, dict]:
     for b, t in enumerate(topics):
         S[b, -1] = ids[t]
     M = np.ones_like(S, dtype=bool)
-    logit, attn = model().forward(S, C, M)
+    X = np.zeros((len(topics), L, 3))
+    X[:, :-1] = Xall[offset:]
+    logit, attn = model().forward(S, C, M, X)
     p = 1 / (1 + np.exp(-logit[:, -1]))
     out = {}
     for b, t in enumerate(topics):

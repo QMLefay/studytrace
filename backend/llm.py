@@ -44,20 +44,26 @@ CARD_STYLE = {
     "short": "precise definitions, exact wording and formulas a short answer must contain",
     "long": "the structure of a full answer: core argument, steps, examples and links between ideas",
 }
-COUNTS = {  # questions per topic, by how many formats share the topic
-    1: {"mcq": "5-6", "short": "4-5", "long": "2-3"},
-    2: {"mcq": "3-4", "short": "3", "long": "2"},
-    3: {"mcq": "3", "short": "2-3", "long": "1-2"},
+COUNTS = {  # questions for a medium-sized topic, by how many formats the exam has
+    1: {"mcq": "8-10", "short": "6-8", "long": "3-4"},
+    2: {"mcq": "6", "short": "5", "long": "3"},
+    3: {"mcq": "5", "short": "4", "long": "2-3"},
 }
 
 BASE = """You are an expert teaching assistant. Below is a student's study material. Their exam format is: {fmt}.
 Tailor everything to that format.
 
 1. Split it into 4-10 distinct, exam-relevant topics, in teaching order. Use short topic names.
-2. For each topic give: a 2-3 sentence summary; prerequisite topics (names from your own list only);
-   5-8 flashcards (concise front, precise back) that focus on {cards}; and
+2. Rate each topic: "size" is how much material it covers (small, medium or large), and "weight" is how
+   likely and heavily it is to be examined (1 = minor, 2 = standard, 3 = core: definitions, theorems,
+   methods the rest builds on, or anything the material stresses).
+3. For each topic give: a 2-3 sentence summary; prerequisite topics (names from your own list only);
+   6-10 flashcards (concise front, precise back) that focus on {cards}; and
 {items}
-3. Use only what the material supports. Do not invent facts that it does not contain.
+   These counts are for a medium topic. Scale them to the topic: about half for a small or minor topic,
+   and up to double for a large or core topic. Cover every distinct fact, method and example in the topic
+   without repeating a question in different words.
+4. Use only what the material supports. Do not invent facts that it does not contain.
 
 MATERIAL:
 \"\"\"
@@ -65,14 +71,24 @@ MATERIAL:
 \"\"\"
 """
 
-EXTRA = """You are an expert teaching assistant. A student's exam format is: {fmt}. Below are the topics of
-their course with summaries and flashcards. For each topic, write:
+EXTRA = """You are an expert teaching assistant. A student's exam format is: {fmt}. Below are topics of
+their course with summaries, flashcards and the questions they have already practised.
+For each topic, write NEW questions in exactly the numbers asked for under that topic:
 {items}
+Every new question must test something different from the questions already listed, or the same idea
+from a new angle (another example, application, or comparison). Never repeat or reword an existing question.
 Keep the exact topic names. Use only what the topic material supports.
 
 TOPICS:
 {text}
 """
+
+ITEM_RULES = {
+    "mcq": "\"quiz\": multiple choice with exactly 4 options, one correct answer, an explanation and a difficulty. "
+           "Use plausible distractors and vary which option index is correct.",
+    "short": "\"short_answer\": 2-4 sentence questions for 2-4 marks, with a concise model answer and 2-4 key points.",
+    "long": "\"long_answer\": 8-15 mark essay questions, with an outline model answer and 5-8 key points.",
+}
 
 NAMES = {"mcq": "multiple choice", "short": "short answer", "long": "long answer"}
 
@@ -95,8 +111,10 @@ def build_schema(formats, with_topic_fields=True):
     props = {"name": STR}
     required = ["name"]
     if with_topic_fields:
-        props.update({"summary": STR, "prerequisites": STRS, "flashcards": FLASHCARDS})
-        required += ["summary", "prerequisites", "flashcards"]
+        props.update({"summary": STR, "prerequisites": STRS, "flashcards": FLASHCARDS,
+                      "size": {"type": "STRING", "enum": ["small", "medium", "large"]},
+                      "weight": {"type": "INTEGER"}})
+        required += ["summary", "prerequisites", "flashcards", "size", "weight"]
     for f in formats:
         key, sch = FIELD[f]
         props[key] = sch
@@ -150,12 +168,27 @@ def generate_course(text: str, api_key: str | None = None, formats=None) -> dict
 
 
 def generate_questions(topics: list[dict], formats, api_key: str | None = None) -> dict:
-    """Add questions for newly chosen formats to an existing course, from its own topic material."""
+    """Write new questions for existing topics: for a newly chosen format, or fresh ones when a
+    student has seen all of a topic's questions. Each topic may carry "counts" {format: n} and
+    "existing" [question text] to avoid."""
     formats = clean_formats(formats)
-    text = "\n\n".join(
-        f"## {t['name']}\n{t.get('summary', '')}\n" + "\n".join(f"- {c['front']}: {c['back']}" for c in t.get("flashcards", [])[:10])
-        for t in topics)
-    prompt = EXTRA.format(fmt=" + ".join(NAMES[f] for f in formats), items=_items(formats), text=text)
+    default = {f: int(COUNTS[len(formats)][f].split("-")[-1]) for f in formats}
+
+    def block(t):
+        given = t.get("counts") or {}
+        counts = {f: max(0, min(int(given.get(f, 0 if given else default[f])), 15)) for f in formats}
+        lines = [f"## {t['name']}", t.get("summary", "")]
+        lines += [f"- {c['front']}: {c['back']}" for c in t.get("flashcards", [])[:12]]
+        if t.get("existing"):
+            lines.append("Already practised (do not repeat):")
+            lines += [f"  * {q}" for q in t["existing"][:150]]
+        lines.append("Write: " + ", ".join(f"{n} {NAMES[f]}" for f, n in counts.items() if n)
+                     + ". For any other format, return an empty list.")
+        return "\n".join(lines)
+
+    text = "\n\n".join(block(t) for t in topics)
+    items = "\n".join(f"   - {ITEM_RULES[f]}" for f in formats)
+    prompt = EXTRA.format(fmt=" + ".join(NAMES[f] for f in formats), items=items, text=text)
     out = _call(prompt, build_schema(formats, with_topic_fields=False), _key(api_key))
     names = {t["name"] for t in topics}
     result = {}
@@ -193,6 +226,11 @@ def validate(course: dict) -> dict:
         if not t.get("name") or not any(t[k] for k in ("flashcards", "quiz", "short_answer", "long_answer")):
             continue
         t["prerequisites"] = [p for p in t.get("prerequisites", []) if p in names and p != t["name"]]
+        t["size"] = t.get("size") if t.get("size") in ("small", "medium", "large") else "medium"
+        try:
+            t["weight"] = max(1, min(int(t.get("weight", 2)), 3))
+        except (TypeError, ValueError):
+            t["weight"] = 2
         topics.append(t)
     if not topics:
         raise LLMError("The AI didn't return any usable topics. Please try again.")
