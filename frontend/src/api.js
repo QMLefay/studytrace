@@ -6,10 +6,15 @@ async function call(path, opts) {
   return body
 }
 
-export function uploadCourse(file, geminiKey) {
-  const fd = new FormData()
-  fd.append('file', file)
-  return call('/api/course', { method: 'POST', body: fd, headers: geminiKey ? { 'X-Gemini-Key': geminiKey } : {} })
+export async function uploadCourse(file, geminiKey) {
+  const { extractText } = await import('./extract.js') // loaded only when needed (pdf.js is large)
+  const text = (await extractText(file)).trim()
+  if (text.length < 200) throw new Error("Couldn't find enough text in that file. Scanned PDFs without a text layer aren't supported yet.")
+  return call('/api/course', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(geminiKey ? { 'X-Gemini-Key': geminiKey } : {}) },
+    body: JSON.stringify({ text: text.slice(0, 120000), filename: file.name }),
+  })
 }
 
 export function getMastery(payload) {

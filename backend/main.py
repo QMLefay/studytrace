@@ -6,18 +6,17 @@ import os
 import time
 from collections import defaultdict, deque
 
-from fastapi import FastAPI, File, Header, HTTPException, Request, UploadFile
+from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import kt, scheduler
-from .extract import extract_text
 from .llm import LLMError, generate_course
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 DIST = os.path.join(ROOT, "frontend", "dist")
-MAX_UPLOAD = 15 * 1024 * 1024
+MAX_CHARS = 120_000
 SHARED_KEY_LIMIT = int(os.environ.get("UPLOADS_PER_HOUR", "6"))
 
 app = FastAPI(title="StudyTrace")
@@ -39,26 +38,25 @@ def health():
     return {"ok": True}
 
 
+class CourseRequest(BaseModel):
+    text: str
+    filename: str = ""
+
+
 @app.post("/api/course")
-async def create_course(request: Request, file: UploadFile = File(...),
-                        x_gemini_key: str | None = Header(default=None)):
-    data = await file.read()
-    if len(data) > MAX_UPLOAD:
-        raise HTTPException(413, "File is larger than 15 MB.")
-    try:
-        text = extract_text(file.filename or "", data)
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-    except Exception:
-        raise HTTPException(400, "Couldn't read that file. Is it a valid PDF or PPTX?")
+def create_course(req: CourseRequest, request: Request, x_gemini_key: str | None = Header(default=None)):
+    """The browser extracts text from the PDF/PPTX; this turns it into a course."""
+    text = req.text.strip()
+    if len(text) < 200:
+        raise HTTPException(400, "Couldn't find enough text in that file. Scanned PDFs without a text layer aren't supported yet.")
     if not x_gemini_key:
         ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "?").split(",")[0]
         _rate_limit(ip)
     try:
-        course = generate_course(text, x_gemini_key or None)
+        course = generate_course(text[:MAX_CHARS], x_gemini_key or None)
     except LLMError as e:
         raise HTTPException(502, str(e))
-    course["source"] = file.filename
+    course["source"] = req.filename
     return course
 
 

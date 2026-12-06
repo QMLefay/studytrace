@@ -57,13 +57,16 @@ Each topic has a memory stability *S* (in days), replayed from its review histor
 ## Architecture
 
 ```
-React + Vite (localStorage) ──► FastAPI ──► pypdf / python-pptx ──► Gemini (JSON schema)
-                                  │
-                                  ├──► TopicTrace (PyTorch, CPU) → mastery per topic
-                                  └──► Scheduler → day-by-day plan until the exam
+Browser: React + Vite, pdf.js / JSZip text extraction, progress in localStorage
+   │  text                         │  answer history
+   ▼                               ▼
+FastAPI on Vercel serverless (free Hobby tier)
+   ├─► Gemini (JSON schema) → topics, prerequisites, flashcards, quiz
+   ├─► TopicTrace (NumPy port of the PyTorch model, ~18k params) → mastery per topic
+   └─► Scheduler → day-by-day plan until the exam
 ```
 
-Everything ships as a single Docker image on Hugging Face Spaces (free CPU tier). A GitHub Action deploys every push to `main`.
+The model is trained in PyTorch, then exported to a `.npz` and served by a dependency-light NumPy implementation. A parity test checks it against PyTorch. This keeps the serverless bundle small, so it runs on free hosting. GitHub Actions runs the tests and the frontend build on every push. A `Dockerfile` is included for self-hosting.
 
 ## Run it yourself
 
@@ -75,6 +78,7 @@ python -m ml.train --data data/assist2009_raw.csv --out results
 python -m ml.summarize
 
 # 2. run the app
+python -m ml.export            # results/topictrace.pt -> results/topictrace.npz
 cd frontend && npm install && npx vite build && cd ..
 GEMINI_API_KEY=... uvicorn backend.main:app --port 7860
 ```
@@ -88,7 +92,9 @@ Or with Docker: `docker build -t studytrace . && docker run -p 7860:7860 -e GEMI
 | `ml/data.py` | ASSISTments loading, cleaning, student and skill splits |
 | `ml/models.py` | DKT, SAKT and TopicTrace |
 | `ml/train.py` | Baselines (per-skill mean, PFA, ID-free LR), training, both evaluation settings |
-| `backend/` | FastAPI app: file extraction, Gemini generation, model inference, scheduler |
+| `ml/export.py` | Export trained weights for serving |
+| `backend/` | FastAPI app: Gemini generation, NumPy TopicTrace inference, scheduler |
+| `api/index.py`, `vercel.json` | Vercel serverless deployment |
 | `frontend/` | React app: upload, study sessions, mastery map, plan |
 | `results/` | Metrics and the trained TopicTrace weights served by the app |
 

@@ -1,4 +1,4 @@
-# Hugging Face Spaces (Docker SDK) image: builds the React app, serves it plus the API on port 7860.
+# Self-hosting image: builds the React app, serves it plus the API on port 7860.
 FROM node:22-slim AS web
 WORKDIR /web
 COPY frontend/package*.json ./
@@ -9,8 +9,7 @@ RUN npx vite build
 FROM python:3.12-slim
 WORKDIR /app
 COPY requirements.txt ./
-RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu \
- && pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
 COPY ml/ ml/
 COPY backend/ backend/
 COPY results/ results/
