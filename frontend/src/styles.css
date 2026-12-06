@@ -517,3 +517,10 @@ img, svg, canvas, video { max-width: 100%; }
   .exam-bar { top: 62px; }
 }
 .dropzone.compact { padding: 12px; flex-direction: row; justify-content: center; }
+
+/* explain my mistake */
+.explain-btn { margin-top: 12px; align-self: flex-start; }
+.explain-box { margin-top: 14px; padding: 14px 16px; border-radius: var(--radius-sm); background: var(--accent-soft); display: grid; gap: 8px; font-size: .93rem; color: var(--ink); animation: fade .25s var(--ease); }
+.explain-box .hook { display: flex; gap: 8px; align-items: flex-start; font-weight: 550; }
+.explain-box .hook .icon { margin-top: 3px; color: var(--accent); }
+.explain-box blockquote { margin: 0; padding-left: 12px; border-left: 3px solid var(--accent); color: var(--ink-2); font-style: italic; }

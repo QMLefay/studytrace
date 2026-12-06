@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { go } from '../App.jsx'
 import Icon from '../components/Icon.jsx'
 import Written from '../components/Written.jsx'
+import Explain from '../components/Explain.jsx'
 import { formatsOf } from '../lib/formats.js'
 import { buildSession, mergeQuestions, topUpRequest } from '../lib/session.js'
 import { addQuestions } from '../api.js'
@@ -119,7 +120,7 @@ export default function Study({ course, store, topics }) {
         </div>
 
         {it.kind === 'short' || it.kind === 'long' ? (
-          <Written key={it.item} it={it} geminiKey={store.geminiKey} onRespond={respond} onDone={(ok, frac, hint) => { record(ok, frac, hint); next() }} />
+          <Written key={it.item} it={it} course={course} geminiKey={store.geminiKey} onRespond={respond} onDone={(ok, frac, hint) => { record(ok, frac, hint); next() }} />
         ) : it.kind === 'card' ? (
           <>
             <div key={it.item} className={`flip-card ${flipped ? "flipped" : ""}`} onClick={() => { if (!flipped) { respond(); setFlipped(true) } }}>
@@ -156,6 +157,7 @@ export default function Study({ course, store, topics }) {
                   <Icon name={choice === it.answer_index ? 'check' : 'info'} size={18} style={{ color: choice === it.answer_index ? 'var(--solid)' : 'var(--weak)' }} />
                   <span><strong>{choice === it.answer_index ? 'Correct.' : `The answer is ${LETTERS[it.answer_index]}.`}</strong> {it.explanation}</span>
                 </div>
+                {choice !== it.answer_index && <Explain key={it.item} course={course} item={it} chosen={choice} geminiKey={store.geminiKey} />}
                 <div className="reveal" style={{ paddingTop: 18 }}><button className="btn btn-primary btn-lg btn-block" onClick={next}>Continue</button></div>
               </>
             )}

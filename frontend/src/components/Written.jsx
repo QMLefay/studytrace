@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { gradeAnswer } from '../api.js'
 import { localMark, PASS } from '../lib/formats.js'
 import Icon from './Icon.jsx'
+import Explain from './Explain.jsx'
 
 const words = s => (s.trim().match(/\S+/g) || []).length
 
 // A short- or long-answer question: write, get marked against the key points, adjust the marks, continue.
-export default function Written({ it, geminiKey, onDone, onRespond = () => {} }) {
+export default function Written({ it, course, geminiKey, onDone, onRespond = () => {} }) {
   const long = it.kind === 'long'
   const [text, setText] = useState('')
   const [phase, setPhase] = useState('write') // write | marking | marked
@@ -90,6 +91,7 @@ export default function Written({ it, geminiKey, onDone, onRespond = () => {} })
             </div>
           )}
           {note?.offline && <div className="alert alert-info" style={{ marginTop: 14 }}><Icon name="info" size={16} /><span>{note.offline}</span></div>}
+          {!pass && course && <Explain course={course} item={it} studentAnswer={text} missed={it.key_points.filter((_, k) => !hits[k])} geminiKey={geminiKey} />}
           <details className="model-answer" open={!text.trim()}>
             <summary>Model answer</summary>
             <div className="answer">{it.model_answer}</div>

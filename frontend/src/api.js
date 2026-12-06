@@ -58,8 +58,12 @@ export async function uploadCourse(files, geminiKey, formats, onStage = () => {}
   const file = { name: files.map(f => f.name).join(', ').slice(0, 250) }
   onStage('Finding topics and writing exam questions')
   if (text.length < 200) throw new Error("Couldn't find enough readable material. Try clearer photos, or add more pages.")
-  return post('/api/course', { text: text.slice(0, 120000), filename: file.name, formats }, geminiKey)
+  const course = await post('/api/course', { text: text.slice(0, 120000), filename: file.name, formats }, geminiKey)
+  return { ...course, sourceText: text.slice(0, 120000) } // kept on this device to ground explanations
 }
+
+export const explainMistake = (payload, geminiKey) => post('/api/explain', payload, geminiKey)
+
 
 // New questions written from the course's own topics and flashcards: for a newly chosen exam
 // format, or fresh ones when a topic runs out of unseen questions.

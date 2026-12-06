@@ -105,6 +105,7 @@ export function newCourse(course, examDate, formats) {
     examDate,
     title: course.course_title,
     source: course.source || '',
+    sourceText: course.sourceText || '', // the notes' text, for explanations grounded in them
     formats: formats || course.formats || ['mcq'],
     topics: course.topics,
     history: [], // [{topic, correct, t, kind, item, score?}]

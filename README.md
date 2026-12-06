@@ -20,6 +20,13 @@ StudyTrace is more than an LLM wrapper. The LLM only writes the study material. 
 4. **Mastery map.** A prerequisite graph is coloured solid / shaky / weak, so you can see where the gaps are.
 5. **Exam-date plan.** Each day's session goes to the topics where a review today raises your *exam-day* recall the most.
 
+### More features
+
+- **Mock exams.** A timed paper in the exam's format and length, with questions spread across topics by exam weight. It is marked only at hand-in, then shows a grade, the topics to fix first, and a full review.
+- **Photos and scanned notes.** Image-only PDF pages are rendered in the browser and sent, with photos of handwritten notes or whiteboards, to Gemini vision for transcription a few pages at a time.
+- **Explain my mistake.** After a wrong answer, the most relevant passages of the student's own notes are retrieved in the browser (idf-weighted keyword overlap), and Gemini explains the answer from them, names the misconception, gives a memory hook and quotes the notes. A quote is shown only if it really appears in the notes.
+- **Installable and offline.** A web app manifest and service worker let students install StudyTrace and practise flashcards and multiple choice offline. The last mastery estimate is cached per course.
+
 ## The ML part
 
 ### Problem: classic knowledge tracing can't handle new topics

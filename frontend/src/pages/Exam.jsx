@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { go } from '../App.jsx'
 import Icon from '../components/Icon.jsx'
 import Tilt from '../components/Tilt.jsx'
+import Explain from '../components/Explain.jsx'
 import { getMastery, gradeAnswer } from '../api.js'
 import { FORMAT, formatsOf, localMark, PASS } from '../lib/formats.js'
 import { today, topicsWithReviews } from '../store.js'
@@ -237,7 +238,10 @@ export default function Exam({ course, store }) {
                     <span className={`badge ${m.frac === 1 ? 'solid' : m.frac >= PASS ? 'shaky' : 'weak'}`}>{m.got}/{marksOf(q)}</span>
                   </div>
                   {q.kind === 'quiz' ? (
-                    <p className="small muted">Your answer: {a === undefined ? 'none' : `${LETTERS[a]}. ${q.options[a]}`}{a !== q.answer_index && <> · Correct: <b>{LETTERS[q.answer_index]}. {q.options[q.answer_index]}</b></>}. {q.explanation}</p>
+                    <>
+                      <p className="small muted">Your answer: {a === undefined ? 'none' : `${LETTERS[a]}. ${q.options[a]}`}{a !== q.answer_index && <> · Correct: <b>{LETTERS[q.answer_index]}. {q.options[q.answer_index]}</b></>}. {q.explanation}</p>
+                      {a !== q.answer_index && <Explain course={course} item={q} chosen={a} geminiKey={store.geminiKey} />}
+                    </>
                   ) : (
                     <details className="model-answer">
                       <summary>Marking points and model answer</summary>
@@ -246,6 +250,7 @@ export default function Exam({ course, store }) {
                       </ul>
                       {m.feedback && <p className="small" style={{ marginTop: 8 }}>{m.feedback}</p>}
                       <div className="answer">{q.model_answer}</div>
+                      {m.frac < PASS && <Explain course={course} item={q} studentAnswer={a || ''} missed={q.key_points.filter((_, j) => !m.covered?.[j])} geminiKey={store.geminiKey} />}
                     </details>
                   )}
                 </li>

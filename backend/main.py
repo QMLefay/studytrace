@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from . import kt, scheduler
 from typing import Literal
 
-from .llm import LLMError, generate_course, generate_questions, grade_answer, read_pages
+from .llm import LLMError, explain, generate_course, generate_questions, grade_answer, read_pages
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 DIST = os.path.join(ROOT, "frontend", "dist")
@@ -53,6 +53,7 @@ _hits: dict[str, deque] = defaultdict(deque)
 GRADES_PER_HOUR = int(os.environ.get("GRADES_PER_HOUR", "40"))
 QUESTIONS_PER_HOUR = int(os.environ.get("QUESTIONS_PER_HOUR", "20"))
 OCR_PER_HOUR = int(os.environ.get("OCR_PER_HOUR", "30"))  # requests of up to 4 pages each
+EXPLAIN_PER_HOUR = int(os.environ.get("EXPLAIN_PER_HOUR", "40"))
 
 
 def _rate_limit(ip: str, bucket: str = "upload", limit: int | None = None):
@@ -61,7 +62,7 @@ def _rate_limit(ip: str, bucket: str = "upload", limit: int | None = None):
     while q and now - q[0] > 3600:
         q.popleft()
     if len(q) >= limit:
-        what = {"grade": "AI marking", "questions": "New-question", "ocr": "Photo-reading"}.get(bucket, "Upload")
+        what = {"grade": "AI marking", "questions": "New-question", "ocr": "Photo-reading", "explain": "Explanation"}.get(bucket, "Upload")
         raise HTTPException(429, f"{what} limit reached for this hour on the shared AI key. "
                                  "Add your own free Gemini key in Settings to keep going.")
     q.append(now)
@@ -122,6 +123,31 @@ def ocr(req: OcrRequest, request: Request, x_gemini_key: str | None = Header(def
     _check_key(request, x_gemini_key, "ocr", OCR_PER_HOUR)
     try:
         return {"pages": read_pages([i.model_dump() for i in req.images], x_gemini_key or None)}
+    except LLMError as e:
+        raise HTTPException(502, str(e))
+
+
+class ExplainRequest(BaseModel):
+    kind: Literal["quiz", "short", "long"]
+    topic: str = Field(default="", max_length=200)
+    question: str = Field(max_length=3000)
+    options: list[str] = Field(default_factory=list, max_length=6)
+    correct: int | None = Field(default=None, ge=0, le=5)
+    chosen: int | None = Field(default=None, ge=0, le=5)
+    model_answer: str = Field(default="", max_length=6000)
+    missed: list[str] = Field(default_factory=list, max_length=15)
+    student_answer: str = Field(default="", max_length=8000)
+    context: str = Field(default="", max_length=8000, description="excerpts of the student's notes")
+
+
+@app.post("/api/explain")
+def explain_mistake(req: ExplainRequest, request: Request, x_gemini_key: str | None = Header(default=None)):
+    """Explain a wrong answer, grounded in excerpts of the student's own notes."""
+    if any(len(o) > 1000 for o in req.options) or any(len(m) > 600 for m in req.missed):
+        raise HTTPException(400, "Request too large.")
+    _check_key(request, x_gemini_key, "explain", EXPLAIN_PER_HOUR)
+    try:
+        return explain(req.model_dump(), x_gemini_key or None)
     except LLMError as e:
         raise HTTPException(502, str(e))
 

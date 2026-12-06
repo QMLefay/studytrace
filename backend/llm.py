@@ -298,3 +298,48 @@ def read_pages(images: list[dict], api_key: str | None = None) -> list[str]:
         raise LLMError(f"Couldn't read the AI response ({e}). Please try again.") from e
     pages = [str(p) for p in pages][:len(images)]
     return pages + [""] * (len(images) - len(pages))
+
+
+EXPLAIN_SCHEMA = {"type": "OBJECT", "properties": {
+    "why": STR, "misconception": STR, "memory_hook": STR, "from_notes": STR},
+    "required": ["why", "misconception", "memory_hook", "from_notes"]}
+EXPLAIN = """You are a patient tutor. A student got this {kind} question wrong. Explain it using their own notes.
+
+TOPIC: {topic}
+QUESTION: {question}
+{answers}
+
+EXCERPTS FROM THE STUDENT'S NOTES (most relevant first):
+\"\"\"
+{context}
+\"\"\"
+
+Return:
+- "why": 2-4 sentences explaining the correct answer from first principles, in plain language.
+- "misconception": 1-2 sentences on what the student's answer gets wrong, or the likely confusion behind it
+  (empty if they gave no answer).
+- "memory_hook": one short, memorable way to remember it (a contrast, mnemonic or analogy).
+- "from_notes": the single most relevant sentence quoted word for word from the excerpts, or "" if none fits.
+Use only facts supported by the notes or standard knowledge of the subject. Be concise and kind."""
+
+
+def explain(payload: dict, api_key: str | None = None) -> dict:
+    if payload.get("kind") == "quiz":
+        opts = payload.get("options") or []
+        letter = lambda i: "ABCDEF"[i] if isinstance(i, int) and 0 <= i < len(opts) else "?"
+        ans = "OPTIONS:\n" + "\n".join(f"{'ABCDEF'[i]}. {o}" for i, o in enumerate(opts))
+        ans += f"\nCORRECT: {letter(payload.get('correct'))}\nSTUDENT CHOSE: {letter(payload.get('chosen'))}"
+        kind = "multiple-choice"
+    else:
+        ans = (f"MODEL ANSWER: {payload.get('model_answer', '')}\nMARKING POINTS MISSED: "
+               + "; ".join(payload.get("missed") or []) + f"\nSTUDENT ANSWER: {payload.get('student_answer') or '(none)'}")
+        kind = "written"
+    prompt = EXPLAIN.format(kind=kind, topic=payload.get("topic", ""), question=payload.get("question", ""),
+                            answers=ans, context=payload.get("context") or "(no excerpts available)")
+    out = _call(prompt, EXPLAIN_SCHEMA, _key(api_key))
+    quote = (out.get("from_notes") or "").strip().strip('"“”')
+    norm = lambda t: " ".join(t.lower().split())
+    if quote and norm(quote)[:50] not in norm(payload.get("context") or ""):
+        quote = ""  # only show quotes that really are from the notes
+    return {"why": out.get("why", ""), "misconception": out.get("misconception", ""),
+            "memory_hook": out.get("memory_hook", ""), "from_notes": quote}
