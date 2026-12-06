@@ -177,7 +177,7 @@ def run_setting(name, d, n_skills, held, seed, out, epochs):
         m = train_neural(ctor(), tr, va, epochs=epochs, seed=seed)
         res[mname] = predict_neural(m, te, held)
         print(f"  {mname}: {res[mname]}", flush=True)
-        if mname.startswith("TopicTrace") and held is None and seed == 0:
+        if mname.startswith("TopicTrace") and held is None and seed == 0 and not os.path.exists(os.path.join(out, "topictrace.pt")):
             torch.save(m.state_dict(), os.path.join(out, "topictrace.pt"))
     return res
 
@@ -194,12 +194,23 @@ def main():
     d = load_interactions(a.data)
     n_skills = int(d.skill.max())
     print(f"{len(d)} interactions, {d.user_id.nunique()} students, {n_skills} skills")
-    all_res = {}
+    # one file per (setting, seed) so an interrupted run resumes where it stopped
+    runs_dir = os.path.join(a.out, "runs")
+    os.makedirs(runs_dir, exist_ok=True)
     for setting in a.settings.split(","):
         for seed in range(a.seeds):
+            f = os.path.join(runs_dir, f"{setting}_{seed}.json")
+            if os.path.exists(f):
+                print(f"skip {setting} seed {seed} (done)")
+                continue
             held = split_skills(d, seed=seed) if setting == "new_topic" else None
-            all_res.setdefault(setting, []).append(run_setting(setting, d, n_skills, held, seed, a.out, a.epochs))
-            json.dump(all_res, open(os.path.join(a.out, "results.json"), "w"), indent=1)
+            res = run_setting(setting, d, n_skills, held, seed, a.out, a.epochs)
+            json.dump(res, open(f, "w"), indent=1)
+    all_res = {}
+    for f in sorted(os.listdir(runs_dir)):
+        setting = f.rsplit("_", 1)[0]
+        all_res.setdefault(setting, []).append(json.load(open(os.path.join(runs_dir, f))))
+    json.dump(all_res, open(os.path.join(a.out, "results.json"), "w"), indent=1)
 
 
 if __name__ == "__main__":
