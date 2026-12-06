@@ -12,12 +12,52 @@ const post = (path, data, geminiKey) => call(path, {
   body: JSON.stringify(data),
 })
 
-export async function uploadCourse(file, geminiKey, formats, onStage = () => {}) {
-  onStage('Reading your file')
-  const { extractText } = await import('./extract.js') // loaded only when needed (pdf.js is large)
-  const text = (await extractText(file)).trim()
+const toBase64 = blob => new Promise((res, rej) => {
+  const r = new FileReader()
+  r.onload = () => res(String(r.result).split(',')[1])
+  r.onerror = rej
+  r.readAsDataURL(blob)
+})
+
+// Read scanned pages and photos with the AI, a few pages per request (keeps each request small).
+async function readScans(scans, geminiKey, onStage) {
+  const out = {}
+  const batches = []
+  let cur = [], size = 0
+  for (const s of scans) {
+    if (cur.length && (cur.length >= 4 || size + s.blob.size > 2.6e6)) { batches.push(cur); cur = []; size = 0 }
+    cur.push(s); size += s.blob.size
+  }
+  if (cur.length) batches.push(cur)
+  let done = 0
+  const run = async batch => {
+    const images = await Promise.all(batch.map(async s => ({ label: s.label, mime: 'image/jpeg', data: await toBase64(s.blob) })))
+    const r = await post('/api/ocr', { images }, geminiKey)
+    batch.forEach((s, k) => { out[s.label] = r.pages[k] || '' })
+    done += batch.length
+    onStage(`Reading handwriting and scanned pages (${done} of ${scans.length})`)
+  }
+  onStage(`Reading handwriting and scanned pages (0 of ${scans.length})`)
+  for (let k = 0; k < batches.length; k += 3) await Promise.all(batches.slice(k, k + 3).map(run))
+  return out
+}
+
+export async function uploadCourse(files, geminiKey, formats, onStage = () => {}) {
+  files = Array.isArray(files) ? files : [files]
+  onStage(files.length > 1 ? `Reading ${files.length} files` : 'Reading your file')
+  const { extractMaterial } = await import('./extract.js') // loaded only when needed (pdf.js is large)
+  const parts = []
+  for (const f of files) parts.push(await extractMaterial(f))
+  const scans = parts.flatMap(p => p.scans)
+  let text = parts.map(p => p.text).join('\n\n')
+  if (scans.length) {
+    const read = await readScans(scans, geminiKey, onStage)
+    text = text.replace(/\{\{scan:([^}]*)\}\}/g, (_, label) => `[${label}]\n${read[label] || ''}`)
+  }
+  text = text.trim()
+  const file = { name: files.map(f => f.name).join(', ').slice(0, 250) }
   onStage('Finding topics and writing exam questions')
-  if (text.length < 200) throw new Error("Couldn't find enough text in that file. Scanned PDFs without a text layer aren't supported yet.")
+  if (text.length < 200) throw new Error("Couldn't find enough readable material. Try clearer photos, or add more pages.")
   return post('/api/course', { text: text.slice(0, 120000), filename: file.name, formats }, geminiKey)
 }
 

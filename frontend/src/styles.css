@@ -516,3 +516,4 @@ img, svg, canvas, video { max-width: 100%; }
   .result-hero { flex-direction: column; text-align: center; }
   .exam-bar { top: 62px; }
 }
+.dropzone.compact { padding: 12px; flex-direction: row; justify-content: center; }

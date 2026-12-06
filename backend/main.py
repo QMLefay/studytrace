@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from . import kt, scheduler
 from typing import Literal
 
-from .llm import LLMError, generate_course, generate_questions, grade_answer
+from .llm import LLMError, generate_course, generate_questions, grade_answer, read_pages
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 DIST = os.path.join(ROOT, "frontend", "dist")
@@ -52,6 +52,7 @@ async def security_headers(request: Request, call_next):
 _hits: dict[str, deque] = defaultdict(deque)
 GRADES_PER_HOUR = int(os.environ.get("GRADES_PER_HOUR", "40"))
 QUESTIONS_PER_HOUR = int(os.environ.get("QUESTIONS_PER_HOUR", "20"))
+OCR_PER_HOUR = int(os.environ.get("OCR_PER_HOUR", "30"))  # requests of up to 4 pages each
 
 
 def _rate_limit(ip: str, bucket: str = "upload", limit: int | None = None):
@@ -60,7 +61,7 @@ def _rate_limit(ip: str, bucket: str = "upload", limit: int | None = None):
     while q and now - q[0] > 3600:
         q.popleft()
     if len(q) >= limit:
-        what = {"grade": "AI marking", "questions": "New-question"}.get(bucket, "Upload")
+        what = {"grade": "AI marking", "questions": "New-question", "ocr": "Photo-reading"}.get(bucket, "Upload")
         raise HTTPException(429, f"{what} limit reached for this hour on the shared AI key. "
                                  "Add your own free Gemini key in Settings to keep going.")
     q.append(now)
@@ -93,7 +94,7 @@ def create_course(req: CourseRequest, request: Request, x_gemini_key: str | None
     """The browser extracts text from the PDF/PPTX; this turns it into a course."""
     text = req.text.strip()
     if len(text) < 200:
-        raise HTTPException(400, "Couldn't find enough text in that file. Scanned PDFs without a text layer aren't supported yet.")
+        raise HTTPException(400, "Couldn't find enough readable material. Try clearer photos, or add more pages.")
     _check_key(request, x_gemini_key)
     try:
         course = generate_course(text[:MAX_CHARS], x_gemini_key or None, req.formats)
@@ -101,6 +102,28 @@ def create_course(req: CourseRequest, request: Request, x_gemini_key: str | None
         raise HTTPException(502, str(e))
     course["source"] = req.filename
     return course
+
+
+class PageImage(BaseModel):
+    label: str = Field(default="", max_length=300)
+    mime: Literal["image/jpeg", "image/png", "image/webp"]
+    data: str = Field(max_length=3_600_000, description="base64")
+
+
+class OcrRequest(BaseModel):
+    images: list[PageImage] = Field(min_length=1, max_length=4)
+
+
+@app.post("/api/ocr")
+def ocr(req: OcrRequest, request: Request, x_gemini_key: str | None = Header(default=None)):
+    """Transcribe photos and scanned pages (the browser renders scanned PDF pages to images)."""
+    if sum(len(i.data) for i in req.images) > 3_600_000:
+        raise HTTPException(413, "Those pages are too large. Try fewer pages at once.")
+    _check_key(request, x_gemini_key, "ocr", OCR_PER_HOUR)
+    try:
+        return {"pages": read_pages([i.model_dump() for i in req.images], x_gemini_key or None)}
+    except LLMError as e:
+        raise HTTPException(502, str(e))
 
 
 class Card(BaseModel):

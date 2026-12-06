@@ -263,3 +263,38 @@ def grade_answer(question: str, key_points: list[str], answer: str, api_key: str
     covered = [bool(x) for x in out.get("covered", [])][:len(key_points)]
     covered += [False] * (len(key_points) - len(covered))
     return {"covered": covered, "feedback": out.get("feedback", ""), "missing": out.get("missing", "")}
+
+
+OCR_SCHEMA = {"type": "OBJECT", "properties": {"pages": {"type": "ARRAY", "items": STR}}, "required": ["pages"]}
+OCR_PROMPT = """These are {n} images of a student's study material: photos of handwritten notes, whiteboards,
+printed pages or slides. For each image, in order, transcribe all of its content as plain text in reading order.
+Keep headings, lists and equations (write equations in plain text or LaTeX). Describe any diagram or chart
+in one or two sentences in [square brackets]. If an image is unreadable, return "[unreadable]" for it.
+Return exactly {n} strings in "pages", one per image. Do not add commentary."""
+
+
+def read_pages(images: list[dict], api_key: str | None = None) -> list[str]:
+    """OCR + transcription of page images (handwriting, scans, slide photos) with Gemini vision."""
+    parts = [{"text": OCR_PROMPT.format(n=len(images))}]
+    for im in images:
+        parts.append({"inline_data": {"mime_type": im["mime"], "data": im["data"]}})
+    key = _key(api_key)
+    body = {"contents": [{"parts": parts}],
+            "generationConfig": {"responseMimeType": "application/json", "responseSchema": OCR_SCHEMA, "temperature": 0.1}}
+    r = None
+    for attempt, model in enumerate([m for m in MODELS for _ in range(2)]):
+        r = httpx.post(URL.format(model=model), json=body, timeout=180, headers={"x-goog-api-key": key})
+        if r.status_code not in (500, 503, 404):
+            break
+        time.sleep(min(2 ** attempt, 8))
+    if r.status_code == 429:
+        raise LLMError("The shared free AI quota is used up for now. Try again later, or add your own free Gemini key in Settings.")
+    if r.status_code != 200:
+        raise LLMError(f"Gemini error {r.status_code}: {r.text[:300]}")
+    try:
+        parts = r.json()["candidates"][0]["content"]["parts"]
+        pages = json.loads("".join(p.get("text", "") for p in parts if not p.get("thought")))["pages"]
+    except (KeyError, IndexError, json.JSONDecodeError) as e:
+        raise LLMError(f"Couldn't read the AI response ({e}). Please try again.") from e
+    pages = [str(p) for p in pages][:len(images)]
+    return pages + [""] * (len(images) - len(pages))

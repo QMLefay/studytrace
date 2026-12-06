@@ -14,7 +14,7 @@ const MAX_MB = 50
 const toUpload = () => { const el = document.getElementById('upload'); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); el?.querySelector('input[type=file]')?.click() }
 
 function UploadCard({ store }) {
-  const [file, setFile] = useState(null)
+  const [files, setFiles] = useState([])
   const [exam, setExam] = useState(inDays(14))
   const [formats, setFormats] = useState(ALL_FORMATS)
   const [stage, setStage] = useState('')
@@ -23,12 +23,15 @@ function UploadCard({ store }) {
   const input = useRef(null)
   const busy = !!stage
 
-  const pick = f => {
+  const pick = list => {
     setErr('')
-    if (!f) return
-    if (!/\.(pdf|pptx|txt|md)$/i.test(f.name)) return setErr('Use a PDF, PPTX, TXT or Markdown file.')
-    if (f.size > MAX_MB * 1024 * 1024) return setErr(`That file is over ${MAX_MB} MB.`)
-    setFile(f)
+    const add = [...(list || [])]
+    if (!add.length) return
+    const bad = add.find(f => !/\.(pdf|pptx|txt|md|jpe?g|png|webp|heic|heif)$/i.test(f.name) && !f.type.startsWith('image/'))
+    if (bad) return setErr(`${bad.name}: use a PDF, PPTX, TXT, Markdown file or photos.`)
+    const big = add.find(f => f.size > MAX_MB * 1024 * 1024)
+    if (big) return setErr(`${big.name} is over ${MAX_MB} MB.`)
+    setFiles(cur => [...cur, ...add].slice(0, 30))
   }
 
   const add = (course, fmts = formats) => {
@@ -39,9 +42,9 @@ function UploadCard({ store }) {
 
   const submit = async e => {
     e.preventDefault()
-    if (!file) return setErr('Choose a file first.')
+    if (!files.length) return setErr('Choose a file first.')
     setErr('')
-    try { add(await uploadCourse(file, store.geminiKey, formats, setStage)) }
+    try { add(await uploadCourse(files, store.geminiKey, formats, setStage)) }
     catch (e) { setErr(e.message) }
     finally { setStage('') }
   }
@@ -52,24 +55,33 @@ function UploadCard({ store }) {
     <Tilt as="form" max={3} className="card upload-card stack" onSubmit={submit} id="upload">
       <div>
         <h2>Create a course</h2>
-        <p className="muted small" style={{ marginTop: 4 }}>Your file is read in your browser. Only its text is sent to generate questions, and it isn't stored.</p>
+        <p className="muted small" style={{ marginTop: 4 }}>Files are read in your browser. Only their text, and images of scanned or photographed pages, are sent to generate questions, and nothing is stored.</p>
       </div>
-      {!file ? (
-        <label className={`dropzone ${drag ? 'drag' : ''}`}
-          onDragOver={e => { e.preventDefault(); setDrag(true) }} onDragLeave={() => setDrag(false)}
-          onDrop={e => { e.preventDefault(); setDrag(false); pick(e.dataTransfer.files[0]) }}>
-          <input ref={input} type="file" accept=".pdf,.pptx,.txt,.md" onChange={e => pick(e.target.files[0])} />
-          <span className="icon-circle"><Icon name="upload" /></span>
-          <span><strong>Choose lecture notes</strong> or drop them here</span>
-          <span className="hint">PDF, PowerPoint (.pptx), TXT or Markdown · up to {MAX_MB} MB</span>
-        </label>
-      ) : (
-        <div className="file-chip">
-          <Icon name="file" />
-          <span className="name">{file.name}</span>
-          <span className="muted small num">{(file.size / 1024 / 1024).toFixed(1)} MB</span>
-          {!busy && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setFile(null)} aria-label="Remove file"><Icon name="x" size={16} /></button>}
+      {files.length > 0 && (
+        <div className="stack" style={{ gap: 6 }}>
+          {files.map((f, k) => (
+            <div className="file-chip" key={k}>
+              <Icon name={f.type.startsWith('image/') ? 'camera' : 'file'} />
+              <span className="name">{f.name}</span>
+              <span className="muted small num">{(f.size / 1024 / 1024).toFixed(1)} MB</span>
+              {!busy && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setFiles(fs => fs.filter((_, j) => j !== k))} aria-label={`Remove ${f.name}`}><Icon name="x" size={16} /></button>}
+            </div>
+          ))}
         </div>
+      )}
+      {!busy && (
+        <label className={`dropzone ${drag ? 'drag' : ''} ${files.length ? 'compact' : ''}`}
+          onDragOver={e => { e.preventDefault(); setDrag(true) }} onDragLeave={() => setDrag(false)}
+          onDrop={e => { e.preventDefault(); setDrag(false); pick(e.dataTransfer.files) }}>
+          <input ref={input} type="file" multiple accept=".pdf,.pptx,.txt,.md,image/*" onChange={e => { pick(e.target.files); e.target.value = '' }} />
+          {files.length ? <span><strong>Add more files</strong> or photos</span> : (
+            <>
+              <span className="icon-circle"><Icon name="upload" /></span>
+              <span><strong>Choose lecture notes</strong> or drop them here</span>
+              <span className="hint">PDF, PowerPoint, TXT, or photos of handwritten notes and whiteboards · up to {MAX_MB} MB each</span>
+            </>
+          )}
+        </label>
       )}
       <label className="field">
         <span>Exam date</span>

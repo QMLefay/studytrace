@@ -5,14 +5,45 @@ import JSZip from 'jszip'
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerSrc
 
-async function pdfText(buf) {
+const MAX_SCAN_PAGES = 40
+const MAX_SIDE = 1600
+
+// Draw to a canvas no larger than MAX_SIDE and encode as JPEG: small enough to send, sharp enough to read.
+function toJpeg(canvas, quality = 0.78) {
+  return new Promise(res => canvas.toBlob(b => res(b), 'image/jpeg', quality))
+}
+
+async function pdfText(buf, label) {
   const doc = await pdfjs.getDocument({ data: buf, isEvalSupported: false }).promise
-  const pages = []
+  const pages = [], scans = []
   for (let i = 1; i <= doc.numPages; i++) {
-    const content = await (await doc.getPage(i)).getTextContent()
-    pages.push(`[page ${i}]\n` + content.items.map(it => it.str + (it.hasEOL ? '\n' : ' ')).join(''))
+    const page = await doc.getPage(i)
+    const content = await page.getTextContent()
+    const text = content.items.map(it => it.str + (it.hasEOL ? '\n' : ' ')).join('')
+    if (text.replace(/\s/g, '').length >= 40) { pages.push(`[${label} page ${i}]\n` + text); continue }
+    // no text layer (scanned or image-only page): render it so the AI can read it
+    if (scans.length >= MAX_SCAN_PAGES) continue
+    const v = page.getViewport({ scale: 1 })
+    const scale = Math.min(2, MAX_SIDE / Math.max(v.width, v.height))
+    const vp = page.getViewport({ scale })
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(vp.width); canvas.height = Math.round(vp.height)
+    const ctx = canvas.getContext('2d')
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height)
+    await page.render({ canvasContext: ctx, viewport: vp }).promise
+    scans.push({ label: `${label} page ${i}`, blob: await toJpeg(canvas) })
+    pages.push(`{{scan:${label} page ${i}}}`)
   }
-  return pages.join('\n\n')
+  return { text: pages.join('\n\n'), scans }
+}
+
+async function imageScan(file) {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' })
+  const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(bmp.width * scale); canvas.height = Math.round(bmp.height * scale)
+  canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height)
+  return { text: `{{scan:${file.name}}}`, scans: [{ label: file.name, blob: await toJpeg(canvas) }] }
 }
 
 async function pptxText(buf) {
@@ -35,11 +66,16 @@ async function pptxText(buf) {
   return out.join('\n\n')
 }
 
-export async function extractText(file) {
+export const IMAGE_RE = /\.(jpe?g|png|webp|heic|heif|gif|bmp)$/i
+
+// Returns { text, scans }: text from files that have it, plus page images that need reading
+// (photos, scanned PDFs). {{scan:label}} markers keep scanned pages in their original order.
+export async function extractMaterial(file) {
   const name = file.name.toLowerCase()
+  if (IMAGE_RE.test(name) || file.type.startsWith('image/')) return imageScan(file)
   const buf = await file.arrayBuffer()
-  if (name.endsWith('.pdf')) return pdfText(buf)
-  if (name.endsWith('.pptx')) return pptxText(buf)
-  if (name.endsWith('.txt') || name.endsWith('.md')) return new TextDecoder().decode(buf)
-  throw new Error('Unsupported file type. Upload a PDF, PPTX, TXT or MD file.')
+  if (name.endsWith('.pdf')) return pdfText(buf, file.name)
+  if (name.endsWith('.pptx')) return { text: await pptxText(buf), scans: [] }
+  if (name.endsWith('.txt') || name.endsWith('.md')) return { text: new TextDecoder().decode(buf), scans: [] }
+  throw new Error('Unsupported file type. Upload a PDF, PPTX, TXT, Markdown file or photos.')
 }
