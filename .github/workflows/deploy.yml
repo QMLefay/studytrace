@@ -1,0 +1,39 @@
+# Deploys the app to a Hugging Face Space (Docker) on every push to main.
+# Needs two repository secrets: HF_TOKEN (Hugging Face, write access) and GEMINI_API_KEY.
+name: Deploy to Hugging Face Spaces
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Push to Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [ -z "$HF_TOKEN" ]; then echo "HF_TOKEN secret not set, skipping deploy"; exit 0; fi
+          pip install -q huggingface_hub
+          python - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          user = api.whoami()["name"]
+          repo = f"{user}/studytrace"
+          api.create_repo(repo, repo_type="space", space_sdk="docker", exist_ok=True)
+          if os.environ.get("GEMINI_API_KEY"):
+              api.add_space_secret(repo, "GEMINI_API_KEY", os.environ["GEMINI_API_KEY"])
+          api.upload_folder(
+              repo_id=repo, repo_type="space", folder_path=".",
+              ignore_patterns=[".git/*", ".github/*", "data/*", "runs/*", "frontend/node_modules/*", "frontend/dist/*"],
+              commit_message=f"Deploy {os.environ.get('GITHUB_SHA', '')[:7]}",
+          )
+          print(f"Deployed: https://huggingface.co/spaces/{repo}")
+          print(f"App URL:  https://{user.lower()}-studytrace.hf.space")
+          PY
