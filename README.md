@@ -2,7 +2,7 @@
 
 **Upload your lecture notes. Get flashcards, quizzes and an exam plan that adapts to what you actually know.**
 
-🔗 **Live app:** _deploying soon_ · Free, no sign-up, and your progress stays in your browser.
+🔗 **Live app: [studytrace-gamma.vercel.app](https://studytrace-gamma.vercel.app)** · Free, no sign-up, and your progress stays in your browser.
 
 StudyTrace is more than an LLM wrapper. The LLM only writes the study material. Deciding *what you know* and *what to study next* is done by **TopicTrace**, a knowledge-tracing model trained here on 337k real student answers. A spaced-repetition scheduler then plans every review backward from your exam date.
 
