@@ -41,10 +41,18 @@
    "uses_skill_ids": true
   },
   {
-   "model": "TopicTrace (ours)",
+   "model": "TopicTrace v1",
    "auc": 0.7679569646728127,
    "auc_std": 0.017319750027242824,
    "acc": 0.7508356159801618,
+   "runs": 3,
+   "uses_skill_ids": false
+  },
+  {
+   "model": "TopicTrace v2 (ours)",
+   "auc": 0.7719899387394177,
+   "auc_std": 0.01809764995135561,
+   "acc": 0.7519699926696056,
    "runs": 3,
    "uses_skill_ids": false
   }
@@ -91,10 +99,18 @@
    "uses_skill_ids": true
   },
   {
-   "model": "TopicTrace (ours)",
+   "model": "TopicTrace v1",
    "auc": 0.777830788184792,
    "auc_std": 0.0018852021601750508,
    "acc": 0.7565525982877693,
+   "runs": 3,
+   "uses_skill_ids": false
+  },
+  {
+   "model": "TopicTrace v2 (ours)",
+   "auc": 0.7849216943798026,
+   "auc_std": 0.002238938053889426,
+   "acc": 0.7610028356727273,
    "runs": 3,
    "uses_skill_ids": false
   }

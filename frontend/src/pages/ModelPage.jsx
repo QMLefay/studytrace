@@ -23,15 +23,16 @@ export default function ModelPage() {
       </p>
 
       <h2>1. Notes become a course</h2>
-      <p>Your PDF or slides are converted to text in your browser. Gemini then splits the text into topics with prerequisites, flashcards and multiple-choice questions, constrained to a strict JSON schema and validated before it reaches you.</p>
+      <p>Your PDF or slides are converted to text in your browser. Gemini then splits the text into topics with prerequisites, flashcards and questions in your exam's format (multiple choice, short or long answer), rates each topic's size and exam weight, constrained to a strict JSON schema and validated before it reaches you.</p>
 
       <h2>2. Knowledge tracing that works on any topic</h2>
       <p>
         Classic models such as DKT and SAKT learn an embedding for each skill in their training data, so they have
         nothing to go on for a topic they've never seen. TopicTrace never sees a topic's identity. For each earlier
         answer it only knows three things: whether it was correct, whether it was on the <i>same topic</i> as the
-        question being predicted, and how long ago it was. Attention over those relations, combined with
-        practice-count features, produces the prediction.
+        question being predicted, and how long ago it was. Version 2 also uses how each answer went: whether
+        you asked to see the answer first, and how quickly you answered compared with your own usual pace.
+        Attention over those relations, combined with practice-count features, produces the prediction.
       </p>
 
       <h2>3. A plan that works back from your exam</h2>

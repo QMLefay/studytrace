@@ -1,0 +1,100 @@
+[
+ {
+  "setting": "new_topic",
+  "variant": "base",
+  "auc": 0.7867520997517985,
+  "auc_std": 0.0,
+  "acc": 0.7706686213937902,
+  "seeds": [
+   0
+  ]
+ },
+ {
+  "setting": "new_topic",
+  "variant": "base@e60",
+  "auc": 0.7694375096410804,
+  "auc_std": 0.01726534873523661,
+  "acc": 0.7498394479063842,
+  "seeds": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "setting": "new_topic",
+  "variant": "behav",
+  "auc": 0.7908693304913712,
+  "auc_std": 0.0,
+  "acc": 0.7717157966385675,
+  "seeds": [
+   0
+  ]
+ },
+ {
+  "setting": "new_topic",
+  "variant": "behav@e60",
+  "auc": 0.7918675297996087,
+  "auc_std": 0.0,
+  "acc": 0.7720823079742395,
+  "seeds": [
+   0
+  ]
+ },
+ {
+  "setting": "new_topic",
+  "variant": "behav_d96@e60",
+  "auc": 0.7719899387394177,
+  "auc_std": 0.01809764995135561,
+  "acc": 0.7519699926696056,
+  "seeds": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "setting": "new_topic",
+  "variant": "both",
+  "auc": 0.7769981292391254,
+  "auc_std": 0.0,
+  "acc": 0.7620817843866171,
+  "seeds": [
+   0
+  ]
+ },
+ {
+  "setting": "new_topic",
+  "variant": "related",
+  "auc": 0.7731600576165745,
+  "auc_std": 0.0,
+  "acc": 0.7648044400230378,
+  "seeds": [
+   0
+  ]
+ },
+ {
+  "setting": "standard",
+  "variant": "base@e60",
+  "auc": 0.7801273738335244,
+  "auc_std": 0.0017666851531607456,
+  "acc": 0.7570841103275735,
+  "seeds": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "setting": "standard",
+  "variant": "behav_d96@e60",
+  "auc": 0.7849216943798026,
+  "auc_std": 0.002238938053889426,
+  "acc": 0.7610028356727273,
+  "seeds": [
+   0,
+   1,
+   2
+  ]
+ }
+]

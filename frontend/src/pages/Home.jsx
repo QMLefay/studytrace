@@ -111,7 +111,7 @@ function CourseCard({ c, onDelete }) {
   )
 }
 
-const RESULTS = [['TopicTrace (ours)', 0.768, true], ['SAKT', 0.558], ['DKT', 0.545], ['PFA', 0.5]]
+const RESULTS = [['TopicTrace (ours)', 0.772, true], ['SAKT', 0.558], ['DKT', 0.545], ['PFA', 0.5]]
 
 function Landing() {
   return (

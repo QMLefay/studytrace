@@ -58,7 +58,8 @@ Two settings:
 | ID-free logistic regression | no | 0.721 ± 0.007 | 0.718 |
 | DKT | yes | 0.545 ± 0.032 | 0.542 |
 | SAKT | yes | 0.558 ± 0.031 | 0.606 |
-| TopicTrace (ours) | no | **0.768 ± 0.017** | 0.751 |
+| TopicTrace v1 | no | 0.768 ± 0.017 | 0.751 |
+| TopicTrace v2 (ours, served) | no | **0.772 ± 0.018** | 0.753 |
 
 **Standard: new students, all skills seen in training.**
 
@@ -69,17 +70,35 @@ Two settings:
 | ID-free logistic regression | no | 0.721 ± 0.004 | 0.717 |
 | DKT | yes | **0.823 ± 0.002** | 0.773 |
 | SAKT | yes | 0.753 ± 0.006 | 0.732 |
-| TopicTrace (ours) | no | 0.778 ± 0.002 | 0.757 |
+| TopicTrace v1 | no | 0.778 ± 0.002 | 0.757 |
+| TopicTrace v2 (ours, served) | no | 0.785 ± 0.002 | 0.761 |
 
 **What this shows**
 
 * On **unseen topics**, models that rely on topic IDs collapse. PFA and per-skill means fall to random (0.50), and DKT and SAKT reach only 0.55–0.56. **TopicTrace keeps 0.77 AUC, about 99% of its standard-setting score**, and beats the ID-free logistic regression by 0.05. So the attention over answer relations adds real signal beyond hand-made features.
 * On **seen topics**, DKT is still best (0.82). It can learn skill-specific difficulty and cross-skill correlations that an ID-free model can't, by design. TopicTrace gives up 0.045 AUC there to gain 0.22 AUC on new topics, which is the right trade for an app where every course is new. It also beats SAKT and PFA even in the standard setting.
-* The app serves the TopicTrace model from the standard split (seed 0).
+* The app serves TopicTrace v2 from the standard split (seed 0).
+
+### TopicTrace v2: what helped and what didn't
+
+v2 adds **behaviour signals** from each past answer: whether the student asked for help first, needed a retry, and how fast they answered relative to their own usual pace (log time minus the running mean of their earlier answers). They enter attention both as extra key terms and as extra values, plus four query features, and use only *past* answers, so nothing leaks from the answer being predicted. The app records the same signals: time to reveal, pick or check, and "show me" on written questions.
+
+Ablations, AUC (3 seeds where shown with ±; v1 and v2 compared with the same 60-epoch budget):
+
+| Variant | New topic | Standard |
+|---|---|---|
+| v1: relations only | 0.769 ± 0.017 | 0.780 ± 0.002 |
+| **v2: + behaviour, d=96** | **0.772 ± 0.018** (better on all 3 seeds) | **0.785 ± 0.002** |
+| + topic similarity from Gemini name embeddings (1 seed) | 0.773 vs 0.787 for v1 on that seed | – |
+
+* Behaviour signals help in both settings and on every seed, and calibration improves (ECE 0.011 → 0.006).
+* **Topic similarity was a negative result.** Marking past answers on semantically close topics (cosine ≥ 0.88 between `gemini-embedding-001` vectors of skill names) raised validation AUC but *lowered* AUC on held-out topics: the model learned which training topics relate, and that didn't transfer. It is in `ml/experiment.py` but not used.
+
+Reproduce: `python -m ml.embed_skills` (only for the similarity ablation), `python -m ml.experiment --variants base,behav_d96 --epochs 60 --tag e60 --seeds 0,1,2`, then `python ml/summarize_experiments.py` and `python ml/export.py results/topictrace_behav_d96.pt`.
 
 ### Calibration
 
-The app shows students the predicted probability directly ("64% chance you get the next one right"), so the numbers have to mean what they say. On 67k held-out predictions, TopicTrace has an **expected calibration error of 0.011**. When it says 70%, students get about 70% right.
+The app shows students the predicted probability directly ("64% chance you get the next one right"), so the numbers have to mean what they say. On 67k held-out predictions, TopicTrace has an **expected calibration error of 0.011**. When it says 70%, students get about 70% right. v2 lowers this to **0.006**.
 
 <img src="docs/calibration.png" width="420" alt="Reliability diagram: TopicTrace predictions lie close to the diagonal">
 
@@ -114,7 +133,7 @@ Browser: React + Vite, pdf.js / JSZip text extraction, progress in localStorage
    ▼                               ▼
 FastAPI on Vercel serverless (free Hobby tier)
    ├─► Gemini (JSON schema) → topics, prerequisites, flashcards, quiz
-   ├─► TopicTrace (NumPy port of the PyTorch model, ~18k params) → mastery per topic
+   ├─► TopicTrace v2 (NumPy port of the PyTorch model, ~38k params) → mastery per topic
    └─► Scheduler → day-by-day plan until the exam
 ```
 
