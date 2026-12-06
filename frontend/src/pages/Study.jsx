@@ -1,12 +1,19 @@
 import { useEffect, useMemo, useState } from 'react'
 import { go } from '../App.jsx'
 import Icon from '../components/Icon.jsx'
+import Written from '../components/Written.jsx'
+import { sessionMix } from '../lib/formats.js'
 
 const shuffle = a => a.map(x => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(p => p[1])
 const LETTERS = 'ABCDEF'
 
-// Pick items for each topic, least-recently-seen first: flashcards to recall, then quiz questions to check.
+const KIND_LABEL = { card: 'Flashcard', quiz: 'Multiple choice', short: 'Short answer', long: 'Long answer' }
+const ORDER = { card: 0, quiz: 1, short: 2, long: 3 }
+
+// Pick items for each topic, least-recently-seen first. The mix follows the course's exam format:
+// flashcards to recall first, then questions in the formats the exam uses.
 function buildSession(course, names) {
+  const mix = sessionMix(course)
   const lastSeen = {}
   course.history.forEach((h, i) => { if (h.item) lastSeen[h.item] = i })
   const items = []
@@ -17,9 +24,14 @@ function buildSession(course, names) {
       .map((x, i) => ({ ...x, kind, topic: name, item: `${name}::${kind}::${i}` }))
       .sort((a, b) => (lastSeen[a.item] ?? -1) - (lastSeen[b.item] ?? -1))
       .slice(0, n)
-    items.push(...pick(t.flashcards || [], 'card', 3), ...pick(t.quiz || [], 'quiz', 3))
+    items.push(
+      ...pick(t.flashcards || [], 'card', mix.cards),
+      ...(mix.mcq ? pick(t.quiz || [], 'quiz', mix.mcq) : []),
+      ...(mix.short ? pick(t.short_answer || [], 'short', mix.short) : []),
+      ...(mix.long ? pick(t.long_answer || [], 'long', mix.long) : []),
+    )
   }
-  return shuffle(items).sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'card' ? -1 : 1))
+  return shuffle(items).sort((a, b) => ORDER[a.kind] - ORDER[b.kind])
 }
 
 export default function Study({ course, store, topics }) {
@@ -32,11 +44,10 @@ export default function Study({ course, store, topics }) {
   const it = items[i]
   const done = i >= items.length
 
-  const record = correct => {
-    store.updateCourse(course.id, c => ({
-      ...c,
-      history: [...c.history, { topic: it.topic, correct, t: new Date().toISOString(), kind: it.kind, item: it.item }],
-    }))
+  const record = (correct, frac) => {
+    const h = { topic: it.topic, correct, t: new Date().toISOString(), kind: it.kind, item: it.item }
+    if (frac !== undefined) h.score = Math.round(frac * 100) / 100
+    store.updateCourse(course.id, c => ({ ...c, history: [...c.history, h] }))
     setScore(s => ({ right: s.right + (correct ? 1 : 0), total: s.total + 1 }))
   }
   const next = () => { setI(n => n + 1); setFlipped(false); setChoice(null) }
@@ -46,7 +57,8 @@ export default function Study({ course, store, topics }) {
   useEffect(() => {
     if (done) return
     const onKey = e => {
-      if (e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey) return
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.metaKey || e.ctrlKey) return
+      if (it.kind === 'short' || it.kind === 'long') return // handled by the written-answer view
       const k = e.key.toLowerCase()
       if (it.kind === 'card') {
         if (!flipped && (k === ' ' || k === 'enter')) { e.preventDefault(); setFlipped(true) }
@@ -71,7 +83,7 @@ export default function Study({ course, store, topics }) {
         <div className="card done-card">
           <div className="eyebrow">Session complete</div>
           <div className="done-score">{score.right}/{score.total}</div>
-          <p className="muted">{pct}% correct across {names.length} topic{names.length === 1 ? '' : 's'}. Your mastery estimates and plan have been updated.</p>
+          <p className="muted">{pct}% correct across {names.length} topic{names.length === 1 ? '' : 's'}.{items.some(x => x.kind === 'short' || x.kind === 'long') ? ' Written answers count as correct at 60% of the marking points.' : ''} Your mastery estimates and plan have been updated.</p>
           <div className="row" style={{ justifyContent: 'center', marginTop: 24 }}>
             <button className="btn btn-primary btn-lg" onClick={() => go(`/course/${course.id}`)}>See updated mastery <Icon name="arrowRight" size={16} /></button>
           </div>
@@ -91,11 +103,13 @@ export default function Study({ course, store, topics }) {
       <div className="card q-card">
         <div className="q-meta">
           <span>{it.topic}</span><span className="dot" />
-          <span>{it.kind === 'card' ? 'Flashcard' : 'Multiple choice'}</span>
+          <span>{KIND_LABEL[it.kind]}</span>
           {it.kind === 'quiz' && it.difficulty && <><span className="dot" /><span style={{ textTransform: 'capitalize' }}>{it.difficulty}</span></>}
         </div>
 
-        {it.kind === 'card' ? (
+        {it.kind === 'short' || it.kind === 'long' ? (
+          <Written key={it.item} it={it} geminiKey={store.geminiKey} onDone={(ok, frac) => { record(ok, frac); next() }} />
+        ) : it.kind === 'card' ? (
           <>
             <p className="q-text">{it.front}</p>
             {flipped && <div className="answer">{it.back}</div>}
@@ -137,7 +151,9 @@ export default function Study({ course, store, topics }) {
       <div className="study-foot">
         <span>{score.right} of {score.total} correct so far</span>
         <span className="shortcuts">
-          {it.kind === 'card'
+          {it.kind === 'short' || it.kind === 'long'
+            ? <><span className="kbd">Ctrl</span>+<span className="kbd">Enter</span> check</>
+            : it.kind === 'card'
             ? (flipped ? <><span className="kbd">1</span> didn't know <span className="kbd">2</span> knew it</> : <><span className="kbd">Space</span> show answer</>)
             : (choice === null ? <><span className="kbd">1</span>–<span className="kbd">4</span> answer</> : <><span className="kbd">Enter</span> continue</>)}
         </span>

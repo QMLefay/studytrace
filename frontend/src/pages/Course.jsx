@@ -1,9 +1,95 @@
 import { useEffect, useState } from 'react'
-import { getMastery } from '../api.js'
+import { addQuestions, getMastery } from '../api.js'
 import { today, topicsWithReviews } from '../store.js'
 import MasteryMap from '../components/MasteryMap.jsx'
 import Icon from '../components/Icon.jsx'
 import { go } from '../App.jsx'
+import FormatPicker from '../components/FormatPicker.jsx'
+import { FORMAT, focusFormat, formatStats, formatsOf, missingFormats } from '../lib/formats.js'
+
+const TIPS = {
+  mcq: ['Rule out options first, then decide between the last two.', 'Learn the differences between similar terms: that is where the traps are.'],
+  short: ['Lead with the exact definition, then one supporting detail.', 'Use the key terms from your notes; vague wording loses marks.'],
+  long: ['Plan before writing: intro, 3–4 main points, an example, a conclusion.', 'Check each marking point is stated outright, not implied.'],
+}
+
+function FormatPanel({ course, store }) {
+  const formats = formatsOf(course)
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(formats)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const missing = missingFormats(course)
+
+  const fill = async fmts => {
+    setBusy(true); setErr('')
+    try {
+      const r = await addQuestions(course, fmts, store.geminiKey)
+      store.updateCourse(course.id, c => ({
+        ...c,
+        topics: c.topics.map(t => {
+          const add = r.topics[t.name] || {}
+          const u = { ...t }
+          for (const [k, v] of Object.entries(add)) u[k] = [...(t[k] || []), ...v]
+          return u
+        }),
+      }))
+    } catch (e) { setErr(e.message) }
+    finally { setBusy(false) }
+  }
+
+  const save = () => {
+    store.updateCourse(course.id, c => ({ ...c, formats: draft }))
+    setEditing(false)
+    const need = draft.filter(f => !course.topics.some(t => (t[FORMAT[f].field] || []).length))
+    if (need.length) fill(need)
+  }
+
+  const stats = formatStats(course)
+  const focus = focusFormat(course)
+
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2>Exam format</h2>
+        {!editing
+          ? <button className="btn btn-sm" onClick={() => { setDraft(formats); setEditing(true) }} disabled={busy}>Change format</button>
+          : <div className="row" style={{ gap: 8 }}><button className="btn btn-sm btn-ghost" onClick={() => setEditing(false)}>Cancel</button><button className="btn btn-sm btn-primary" onClick={save}>Save</button></div>}
+      </div>
+      <div className="card-body stack" style={{ gap: 14 }}>
+        {editing ? (
+          <>
+            <FormatPicker value={draft} onChange={setDraft} compact />
+            <p className="hint">Sessions mix question types to match. If a format has no questions yet, they are written from this course's topics.</p>
+          </>
+        ) : (
+          <>
+            <p className="hint">Sessions follow your exam: {formats.map(f => FORMAT[f].label.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' and $1')}{focus ? `. ${FORMAT[focus].label} is your weakest so far, so sessions add an extra ${FORMAT[focus].label.toLowerCase()} question per topic.` : '.'}</p>
+            <div className="format-stats">
+              {stats.map(({ f, acc, n, answered }) => (
+                <div className="format-stat" key={f} style={f === focus ? { borderColor: 'var(--shaky)' } : undefined}>
+                  <div className="label">{FORMAT[f].label}</div>
+                  <div className="value">{acc === null ? '–' : `${Math.round(acc * 100)}%`}</div>
+                  <div className="hint">{answered ? `average of last ${answered}` : `${n} questions ready`}</div>
+                  <div className="tip">{TIPS[f][answered % 2]}</div>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+        {busy && <div className="stack" style={{ gap: 6 }}><div className="progress-line"><div /></div><span className="hint">Writing questions for the new format… about 15 seconds.</span></div>}
+        {!busy && !editing && missing.length > 0 && (
+          <div className="alert alert-info">
+            <Icon name="info" size={16} />
+            <span style={{ flex: 1 }}>This course has no {missing.map(f => FORMAT[f].label.toLowerCase()).join(' or ')} questions yet.</span>
+            <button className="btn btn-sm" onClick={() => fill(missing)}>Write them now</button>
+          </div>
+        )}
+        {err && <div className="alert alert-error"><Icon name="info" size={16} /><span>{err}</span></div>}
+      </div>
+    </section>
+  )
+}
 
 const STATUS = { solid: 'Solid', shaky: 'Shaky', weak: 'Weak', new: 'Not started' }
 const fmtDay = d => new Date(d + 'T00:00').toLocaleDateString(undefined, { weekday: 'short' })
@@ -65,6 +151,7 @@ export default function Course({ course, store }) {
 
       {data && (
         <div className="stack">
+          <FormatPanel course={course} store={store} />
           <section className="card">
             <div className="card-head">
               <h2>Mastery map</h2>

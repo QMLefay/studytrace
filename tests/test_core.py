@@ -53,3 +53,18 @@ def test_validate_drops_bad_questions_and_unknown_prereqs():
     }]}
     t = validate(course)["topics"][0]
     assert t["quiz"] == [] and t["prerequisites"] == [] and len(t["flashcards"]) == 1
+
+
+def test_formats_shape_schema_and_written_items():
+    from backend.llm import build_schema, build_prompt, validate, clean_formats
+    assert clean_formats([]) == ["mcq", "short", "long"]
+    assert clean_formats(["long", "mcq", "bogus"]) == ["mcq", "long"]
+    props = build_schema(["short", "long"])["properties"]["topics"]["items"]["properties"]
+    assert "quiz" not in props and "short_answer" in props and "long_answer" in props
+    assert "multiple-choice" not in build_prompt("x", ["long"]) and "long-answer" in build_prompt("x", ["long"])
+    course = {"course_title": "c", "topics": [{"name": "A", "summary": "", "prerequisites": [], "flashcards": [],
+              "short_answer": [{"question": "q", "model_answer": "m", "key_points": ["p1", " "], "marks": 99},
+                               {"question": "q2", "model_answer": "", "key_points": ["p"], "marks": 2}]}]}
+    t = validate(course)["topics"][0]
+    assert len(t["short_answer"]) == 1 and t["short_answer"][0]["key_points"] == ["p1"]
+    assert t["short_answer"][0]["marks"] == 25 and t["quiz"] == [] and t["long_answer"] == []

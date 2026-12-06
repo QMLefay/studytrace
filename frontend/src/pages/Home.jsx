@@ -3,6 +3,8 @@ import { uploadCourse } from '../api.js'
 import { newCourse, today } from '../store.js'
 import { go } from '../App.jsx'
 import Icon from '../components/Icon.jsx'
+import FormatPicker from '../components/FormatPicker.jsx'
+import { ALL_FORMATS } from '../lib/formats.js'
 
 const inDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA') }
 const daysUntil = d => Math.round((new Date(d) - new Date(today())) / 86400000)
@@ -12,6 +14,7 @@ const toUpload = () => { const el = document.getElementById('upload'); el?.scrol
 function UploadCard({ store }) {
   const [file, setFile] = useState(null)
   const [exam, setExam] = useState(inDays(14))
+  const [formats, setFormats] = useState(ALL_FORMATS)
   const [stage, setStage] = useState('')
   const [err, setErr] = useState('')
   const [drag, setDrag] = useState(false)
@@ -26,8 +29,8 @@ function UploadCard({ store }) {
     setFile(f)
   }
 
-  const add = course => {
-    const c = newCourse(course, exam)
+  const add = (course, fmts = formats) => {
+    const c = newCourse(course, exam, fmts)
     store.addCourse(c)
     go(`/course/${c.id}`)
   }
@@ -36,12 +39,12 @@ function UploadCard({ store }) {
     e.preventDefault()
     if (!file) return setErr('Choose a file first.')
     setErr('')
-    try { add(await uploadCourse(file, store.geminiKey, setStage)) }
+    try { add(await uploadCourse(file, store.geminiKey, formats, setStage)) }
     catch (e) { setErr(e.message) }
     finally { setStage('') }
   }
 
-  const demo = async () => add(await (await fetch('/demo.json')).json())
+  const demo = async () => add(await (await fetch('/demo.json')).json(), formats) // the demo has all three formats
 
   return (
     <form className="card upload-card stack" onSubmit={submit} id="upload">
@@ -70,6 +73,10 @@ function UploadCard({ store }) {
         <span>Exam date</span>
         <input className="input" type="date" value={exam} min={inDays(1)} onChange={e => setExam(e.target.value)} required />
       </label>
+      <div className="field">
+        <span>Exam format <span className="muted" style={{ fontWeight: 400 }}>· pick any combination</span></span>
+        <FormatPicker value={formats} onChange={setFormats} disabled={busy} />
+      </div>
       {busy && <div className="stack" style={{ gap: 8 }}><div className="progress-line"><div /></div><span className="hint">{stage}… this usually takes 10–30 seconds.</span></div>}
       {err && <div className="alert alert-error"><Icon name="info" size={16} /><span>{err}</span></div>}
       <button className="btn btn-primary btn-lg btn-block" disabled={busy}>{busy ? 'Working…' : 'Create course'}</button>
@@ -116,8 +123,8 @@ function Landing() {
         </div>
         <div className="steps">
           {[
-            ['Upload your notes', 'Slides or notes become topics, prerequisites, flashcards and multiple-choice questions.'],
-            ['Practise', 'Every answer updates a trained model of what you know, topic by topic.'],
+            ['Upload your notes', 'Slides or notes become topics, prerequisites, flashcards and practice questions in your exam\'s format: multiple choice, short answer, long answer or a mix.'],
+            ['Practise', 'Written answers are marked against the key points an examiner looks for. Every answer updates a trained model of what you know, topic by topic.'],
             ['Follow the plan', 'Each day you get the topics that will raise your exam-day recall the most, scheduled back from your exam date.'],
           ].map(([t, d], i) => (
             <div className="card step" key={t}>

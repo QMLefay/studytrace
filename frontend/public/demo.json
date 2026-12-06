@@ -52,6 +52,66 @@
      "explanation": "MSE penalizes large errors more than small ones because errors are squared.",
      "difficulty": "medium"
     }
+   ],
+   "short_answer": [
+    {
+     "question": "What is the primary loss function used in linear regression and what does it measure?",
+     "model_answer": "Linear regression uses mean squared error (MSE) as its primary loss function. MSE measures the average squared difference between the model's predictions and the actual target values.",
+     "key_points": [
+      "Uses mean squared error",
+      "Measures average squared difference",
+      "Compares predictions to actual values"
+     ],
+     "marks": 3
+    },
+    {
+     "question": "Why does MSE penalize large errors more heavily than small errors?",
+     "model_answer": "MSE squares the individual prediction errors before averaging them. Because the errors are squared, larger discrepancies result in disproportionately larger penalty values compared to minor deviations.",
+     "key_points": [
+      "Errors are squared",
+      "Large errors result in disproportionately larger penalties",
+      "Emphasizes big deviations"
+     ],
+     "marks": 2
+    },
+    {
+     "question": "Identify the role of weights and bias in the linear regression equation.",
+     "model_answer": "In the linear regression equation y_hat = w^T x + b, w represents the learned weights or coefficients that scale the input features, and b represents the bias term which shifts the decision boundary.",
+     "key_points": [
+      "w represents learned weights",
+      "b represents bias term",
+      "Scales features and shifts prediction"
+     ],
+     "marks": 3
+    }
+   ],
+   "long_answer": [
+    {
+     "question": "Explain the core components and mathematical formulation of linear regression, including its loss function and model parameters.",
+     "model_answer": "Introduction: Linear regression is a foundational supervised learning algorithm used to model a continuous target variable. Main Points: It computes predictions as a weighted sum of input features combined with a bias term. The model equation is expressed as y_hat = w^T x + b, where w are the weights and b is the bias. To evaluate performance, mean squared error (MSE) is used, which calculates the average squared difference between predictions and actual targets. Example: For a single feature, the equation defines a straight line where w is the slope and b is the y-intercept. Conclusion: Linear regression provides a baseline approach for regression problems by optimizing parameters to minimize the squared error loss.",
+     "key_points": [
+      "Defines continuous target modeling",
+      "Explains weights w and bias b",
+      "Details linear regression equation",
+      "Describes MSE loss function",
+      "Discusses squaring effect on errors",
+      "Outlines optimization objective"
+     ],
+     "marks": 10
+    },
+    {
+     "question": "Discuss how linear regression models continuous targets and why mean squared error is chosen as the optimization objective.",
+     "model_answer": "Introduction: Understanding the interaction between model representation and loss is crucial for linear regression. Main Points: The model uses a linear combination of features to predict continuous outputs. The mean squared error is selected because it is differentiable, penalizes larger errors more severely due to squaring, and has a smooth convex loss surface that facilitates optimization. Example: Predicting house prices based on square footage using a weighted sum and evaluating fit with squared residuals. Conclusion: The combination of linear formulation and MSE enables straightforward mathematical analysis and effective parameter estimation.",
+     "key_points": [
+      "Models continuous target variables",
+      "Uses linear combination of features",
+      "Defines mean squared error loss",
+      "Highlights differentiability of MSE",
+      "Explains penalty on large errors",
+      "Notes convex loss surface properties"
+     ],
+     "marks": 10
+    }
    ]
   },
   {
@@ -102,6 +162,66 @@
      "answer_index": 1,
      "explanation": "The closed-form solution fails when X^T X is singular.",
      "difficulty": "medium"
+    }
+   ],
+   "short_answer": [
+    {
+     "question": "What is the formula for the closed-form solution normal equation in linear regression?",
+     "model_answer": "The formula for the closed-form solution normal equation is w = (X^T X)^{-1} X^T y. This equation calculates the exact optimal weights directly without iterative optimization steps.",
+     "key_points": [
+      "Formula is w = (X^T X)^{-1} X^T y",
+      "Calculates exact optimal weights",
+      "Direct analytical solution"
+     ],
+     "marks": 2
+    },
+    {
+     "question": "What is the computational time complexity cost of the closed-form solution?",
+     "model_answer": "The computational time complexity cost of the closed-form solution is O(d^3), which is driven by the matrix inversion of X^T X where d is the number of features.",
+     "key_points": [
+      "Time complexity is O(d^3)",
+      "Driven by matrix inversion",
+      "Depends on number of features d"
+     ],
+     "marks": 2
+    },
+    {
+     "question": "What condition causes the closed-form solution to fail?",
+     "model_answer": "The closed-form solution fails if the matrix X^T X is singular. A singular matrix cannot be inverted, which prevents the calculation of the normal equation.",
+     "key_points": [
+      "Fails if X^T X is singular",
+      "Singular matrix cannot be inverted",
+      "Prevents normal equation calculation"
+     ],
+     "marks": 2
+    }
+   ],
+   "long_answer": [
+    {
+     "question": "Explain the closed-form solution for linear regression, its formula, and its computational limitations.",
+     "model_answer": "Introduction: The closed-form solution provides an analytical method to find optimal parameters in linear regression without iteration. Main Points: It uses the normal equation w = (X^T X)^{-1} X^T y to compute exact weights directly. However, it suffers from severe computational limitations. The time complexity to invert the matrix X^T X is O(d^3), making it intractable for very large feature spaces. Additionally, the solution fails entirely if the matrix is singular. Example: Computing weights for a small dataset is instantaneous, but for millions of features, the matrix inversion becomes computationally impossible. Conclusion: While exact and iteration-free, the closed-form solution is limited by feature dimensionality and matrix invertibility.",
+     "key_points": [
+      "Defines closed-form analytical method",
+      "Presents normal equation formula",
+      "Highlights exactness of solution",
+      "Discusses O(d^3) time complexity",
+      "Explains failure on singular matrices",
+      "Contrasts with iterative methods"
+     ],
+     "marks": 10
+    },
+    {
+     "question": "Evaluate the advantages and disadvantages of using the normal equation compared to iterative optimization techniques.",
+     "model_answer": "Introduction: Optimization in linear regression can be approached analytically or iteratively. Main Points: The normal equation provides an exact solution in a single step without requiring learning rate tuning or stopping criteria. Conversely, it has a high computational cost of O(d^3) for feature matrix inversion and fails when multicollinearity causes singularity. Iterative methods scale better to high dimensions. Example: A dataset with 100,000 features would make matrix inversion extremely costly, favoring iterative approaches instead. Conclusion: The closed-form solution is ideal for small feature spaces where exactness is needed, but impractical for large-scale data.",
+     "key_points": [
+      "Provides exact one-step solution",
+      "Requires no learning rate tuning",
+      "Suffers from O(d^3) scaling",
+      "Fails on singular matrices",
+      "Compares with iterative approaches",
+      "Assesses dataset size constraints"
+     ],
+     "marks": 10
     }
    ]
   },
@@ -158,6 +278,66 @@
      "explanation": "If eta is too large the loss can diverge or oscillate.",
      "difficulty": "medium"
     }
+   ],
+   "short_answer": [
+    {
+     "question": "What is the gradient descent update rule for model weights?",
+     "model_answer": "The gradient descent update rule is w <- w - eta * grad L(w). In this rule, weights are updated by taking a step in the opposite direction of the loss gradient, scaled by the learning rate.",
+     "key_points": [
+      "Update rule is w <- w - eta * grad L(w)",
+      "Steps opposite the gradient direction",
+      "Scaled by learning rate eta"
+     ],
+     "marks": 3
+    },
+    {
+     "question": "What does the learning rate eta control and what happens if it is set too large?",
+     "model_answer": "The learning rate eta controls the step size taken during optimization. If eta is set too large, the loss can diverge or oscillate wildly instead of converging to a minimum.",
+     "key_points": [
+      "Controls step size",
+      "Too large causes divergence",
+      "Can lead to oscillation"
+     ],
+     "marks": 3
+    },
+    {
+     "question": "Why is mini-batch gradient descent the standard approach in deep learning?",
+     "model_answer": "Mini-batch gradient descent is the standard in deep learning because it effectively balances gradient noise with GPU hardware efficiency. It processes small subsets of data rather than single samples or the entire dataset.",
+     "key_points": [
+      "Balances gradient noise",
+      "Leverages GPU efficiency",
+      "Processes small data subsets"
+     ],
+     "marks": 3
+    }
+   ],
+   "long_answer": [
+    {
+     "question": "Explain the mechanics of gradient descent, its update rule, and the role of the learning rate in optimization.",
+     "model_answer": "Introduction: Gradient descent is an iterative optimization algorithm used to minimize loss functions in machine learning models. Main Points: The algorithm updates weights using the rule w <- w - eta * grad L(w). It takes steps in the direction opposite to the gradient of the loss function. The learning rate eta dictates the magnitude of these steps. If eta is too small, convergence is slow; if it is too large, the loss oscillates or diverges. Example: Adjusting a hiker descending a foggy mountain by feeling the steepest slope direction and taking controlled steps downward. Conclusion: Proper tuning of the learning rate and understanding gradient updates are essential for successful model training.",
+     "key_points": [
+      "Describes iterative optimization",
+      "Explains gradient descent update rule",
+      "Defines role of learning rate eta",
+      "Discusses effect of incorrect step sizes",
+      "Explains convergence toward minimum",
+      "Emphasizes gradient direction"
+     ],
+     "marks": 10
+    },
+    {
+     "question": "Compare the three variants of gradient descent and discuss why mini-batch gradient descent is widely preferred.",
+     "model_answer": "Introduction: Gradient descent has multiple variants based on the amount of data used per update step. Main Points: Batch gradient descent uses the entire dataset, offering stable updates but high computational cost per step. Stochastic gradient descent (SGD) uses single examples, introducing high variance and noisy updates that can escape local minima. Mini-batch gradient descent combines both by using small batches of data. Example: Training a neural network using mini-batches fits neatly into parallel GPU memory while maintaining stable convergence. Conclusion: Mini-batch gradient descent provides the ideal trade-off between computational efficiency and convergence stability.",
+     "key_points": [
+      "Details batch gradient descent",
+      "Explains stochastic gradient descent (SGD)",
+      "Describes mini-batch gradient descent",
+      "Analyzes computational cost differences",
+      "Discusses update stability and noise",
+      "Justifies mini-batch standard in deep learning"
+     ],
+     "marks": 10
+    }
    ]
   },
   {
@@ -204,6 +384,66 @@
      "answer_index": 0,
      "explanation": "When features have very different ranges, the loss surface becomes elongated and gradient descent zig-zags.",
      "difficulty": "medium"
+    }
+   ],
+   "short_answer": [
+    {
+     "question": "What effect do unscaled features with very different numerical ranges have on the loss surface and gradient descent?",
+     "model_answer": "When features have very different numerical ranges, the loss surface becomes elongated and shaped like a narrow valley. This causes gradient descent to zig-zag inefficiently rather than moving directly toward the minimum.",
+     "key_points": [
+      "Loss surface becomes elongated",
+      "Creates narrow valley shape",
+      "Causes gradient descent to zig-zag"
+     ],
+     "marks": 3
+    },
+    {
+     "question": "What is standardization and how is it calculated?",
+     "model_answer": "Standardization is a feature scaling technique that rescales features to have a mean of zero and a standard deviation of one. It is calculated by subtracting the feature mean from each value and dividing by the standard deviation.",
+     "key_points": [
+      "Rescales to zero mean and unit variance",
+      "Subtracts the mean",
+      "Divides by standard deviation"
+     ],
+     "marks": 3
+    },
+    {
+     "question": "What is the primary purpose of standardization in gradient descent?",
+     "model_answer": "The primary purpose of standardization is to make different features comparable in numerical scale. This prevents features with larger magnitudes from dominating and speeds up gradient descent convergence.",
+     "key_points": [
+      "Makes features comparable",
+      "Speeds up convergence",
+      "Prevents large magnitude dominance"
+     ],
+     "marks": 3
+    }
+   ],
+   "long_answer": [
+    {
+     "question": "Explain the importance of feature scaling in machine learning, specifically how unscaled features impact gradient descent performance.",
+     "model_answer": "Introduction: Feature scaling is a crucial preprocessing step when features possess disparate numerical ranges. Main Points: Without scaling, features with large numeric scales dominate the loss function, causing the loss surface to become highly elongated. This geometric distortion forces gradient descent to take inefficient, zig-zagging steps across the loss landscape, slowing convergence. Standardization solves this by subtracting the mean and dividing by the standard deviation. Example: Comparing a feature ranging from 0 to 1 with another ranging from 0 to 10,000 without scaling. Conclusion: Applying feature scaling normalizes feature contributions and enables rapid, stable optimization.",
+     "key_points": [
+      "Explains impact of different numerical ranges",
+      "Describes elongated loss surface",
+      "Details inefficient zig-zag behavior",
+      "Defines standardization calculation",
+      "States mean and standard deviation role",
+      "Emphasizes convergence speedup"
+     ],
+     "marks": 10
+    },
+    {
+     "question": "Discuss the relationship between feature scaling, loss surface geometry, and the efficiency of gradient-based optimization algorithms.",
+     "model_answer": "Introduction: The geometry of the loss surface dictates how efficiently gradient descent can find the minimum. Main Points: Features on vastly different scales distort the gradient vectors, causing them to point orthogonally to the optimal path rather than toward the minimum. Standardization transforms the loss surface into a more symmetric, bowl-shaped basin. This allows gradient descent to take direct, uniform steps. Example: A spherical bowl loss surface allows equal gradient updates in all dimensions compared to an elliptical bowl. Conclusion: Proper feature scaling harmonizes feature scales and optimizes loss surface geometry for faster training.",
+     "key_points": [
+      "Links scaling to loss surface geometry",
+      "Explains gradient vector distortion",
+      "Describes symmetric bowl shape transformation",
+      "Enables direct and uniform steps",
+      "Improves optimization efficiency",
+      "Accelerates overall training time"
+     ],
+     "marks": 10
     }
    ]
   },
@@ -259,6 +499,66 @@
      "answer_index": 2,
      "explanation": "The regularization strength lambda is chosen with a validation set or cross-validation.",
      "difficulty": "medium"
+    }
+   ],
+   "short_answer": [
+    {
+     "question": "What is overfitting and when does it typically occur in machine learning models?",
+     "model_answer": "Overfitting occurs when a machine learning model fits the training data very well by learning noise or specific quirks, but generalizes poorly to unseen test data.",
+     "key_points": [
+      "Fits training data very well",
+      "Generalizes poorly to new data",
+      "Learns noise instead of true patterns"
+     ],
+     "marks": 3
+    },
+    {
+     "question": "What penalty terms do Ridge (L2) and Lasso (L1) regression add to the loss function?",
+     "model_answer": "Ridge regression (L2) adds lambda * ||w||^2 to the loss function, penalizing the squared magnitude of weights. Lasso regression (L1) adds lambda * ||w||_1, penalizing the absolute magnitude of weights.",
+     "key_points": [
+      "Ridge adds lambda * ||w||^2",
+      "Lasso adds lambda * ||w||_1",
+      "Penalizes weight magnitudes"
+     ],
+     "marks": 3
+    },
+    {
+     "question": "Which regularization method can perform feature selection by setting weights to zero, and how is lambda chosen?",
+     "model_answer": "Lasso regression (L1) can set some weights exactly to zero, effectively performing feature selection. The regularization strength lambda is typically chosen using a validation set or cross-validation.",
+     "key_points": [
+      "Lasso (L1) sets weights to zero",
+      "Performs feature selection",
+      "Lambda chosen via validation or cross-validation"
+     ],
+     "marks": 3
+    }
+   ],
+   "long_answer": [
+    {
+     "question": "Explain the concept of overfitting and how regularization techniques like Ridge and Lasso address it.",
+     "model_answer": "Introduction: Overfitting is a common challenge where models capture training noise rather than generalizable patterns. Main Points: Overfitting leads to overly complex models with large weights that perform poorly on test data. Regularization introduces penalty terms to the loss function to constrain weight magnitudes. Ridge regression (L2) adds a squared weight penalty (lambda * ||w||^2), while Lasso regression (L1) adds an absolute weight penalty (lambda * ||w||_1). Example: A high-degree polynomial fitting every training point perfectly but fluctuating wildly between points. Conclusion: Regularization controls model complexity, helping to prevent overfitting and improve generalization.",
+     "key_points": [
+      "Defines overfitting phenomenon",
+      "Identifies poor generalization on test data",
+      "Explains need for weight constraints",
+      "Details Ridge (L2) loss penalty",
+      "Details Lasso (L1) loss penalty",
+      "Discusses control of model complexity"
+     ],
+     "marks": 10
+    },
+    {
+     "question": "Compare Ridge and Lasso regularization, highlighting their mathematical differences and unique impacts on model weights.",
+     "model_answer": "Introduction: Ridge and Lasso are two primary regularization strategies used to prevent overfitting through loss penalization. Main Points: Ridge regression uses L2 regularization, adding the squared sum of weights to the loss, which shrinks weights close to zero but rarely zeroes them out entirely. Lasso uses L1 regularization, adding the absolute sum of weights, which has the unique property of driving certain weights exactly to zero. This enables Lasso to perform automated feature selection. Example: Removing irrelevant input columns by zeroing their coefficients during Lasso training. Conclusion: Choice between Ridge and Lasso depends on whether feature sparsity and selection are desired.",
+     "key_points": [
+      "Compares L2 and L1 penalties",
+      "Explains Ridge weight shrinkage",
+      "Explains Lasso exact zeroing",
+      "Highlights Lasso feature selection",
+      "Discusses impact on model sparsity",
+      "Notes hyperparameter tuning for lambda"
+     ],
+     "marks": 10
     }
    ]
   },
@@ -316,7 +616,72 @@
      "explanation": "The test set must only be used once, at the end, to estimate generalization.",
      "difficulty": "medium"
     }
+   ],
+   "short_answer": [
+    {
+     "question": "What are the three data sets used in proper model evaluation and what is the rule for the test set?",
+     "model_answer": "The three data sets used in evaluation are the training set, validation set, and test set. The test set must be used only once at the very end to estimate generalization performance.",
+     "key_points": [
+      "Training, validation, and test sets",
+      "Test set used only once",
+      "Used at the end for generalization estimate"
+     ],
+     "marks": 3
+    },
+    {
+     "question": "What does the R^2 score measure in model evaluation?",
+     "model_answer": "The R^2 score measures the fraction of variance in the target variable (y) that is explained by the regression model.",
+     "key_points": [
+      "Measures fraction of variance",
+      "Applies to target variable y",
+      "Explained by the model"
+     ],
+     "marks": 2
+    },
+    {
+     "question": "What do R^2 scores of 1 and 0 indicate about a model's performance?",
+     "model_answer": "An R^2 score of 1 indicates a perfect fit where all variance is explained. An R^2 score of 0 indicates that the model performs no better than simply predicting the mean of the target variable.",
+     "key_points": [
+      "Score of 1 is a perfect fit",
+      "Score of 0 equals predicting the mean",
+      "Indicates baseline performance levels"
+     ],
+     "marks": 2
+    }
+   ],
+   "long_answer": [
+    {
+     "question": "Explain the importance of data splitting in machine learning evaluation and the specific role of each data set.",
+     "model_answer": "Introduction: Proper evaluation is essential to ensure a machine learning model generalizes well to unseen data. Main Points: Data is partitioned into training, validation, and test sets. The training set is used to fit the model parameters. The validation set is used during development to tune hyperparameters and select model configurations. The test set is sequestered and used strictly once at the end to evaluate final generalization performance. Example: Evaluating an exam by training on practice problems, tuning with mock exams, and taking a final unseen test. Conclusion: Strict data splitting prevents data leakage and provides an honest assessment of model capability.",
+     "key_points": [
+      "Outlines data splitting strategy",
+      "Explains training set parameter fitting",
+      "Explains validation set hyperparameter tuning",
+      "Defines test set role",
+      "Emphasizes using test set only once",
+      "Prevents data leakage and overfitting to validation"
+     ],
+     "marks": 10
+    },
+    {
+     "question": "Discuss the R^2 evaluation metric, how it is interpreted, and why evaluating on unseen test data is critical.",
+     "model_answer": "Introduction: Metrics quantify model quality, and R^2 is a standard metric for regression tasks. Main Points: R^2 measures the proportion of variance in the target variable explained by the model features. A score of 1 represents a flawless fit, while 0 means the model offers no predictive improvement over predicting the mean. Evaluating this metric on an independent test set ensures that the score reflects true generalization rather than memorization of training data. Example: Comparing an R^2 of 0.9 on training data against 0.2 on test data to diagnose severe overfitting. Conclusion: Combining robust metrics like R^2 with proper test set evaluation ensures reliable real-world model deployment.",
+     "key_points": [
+      "Defines R^2 metric calculation",
+      "Interprets score of 1 as perfect fit",
+      "Interprets score of 0 as mean baseline",
+      "Stresses importance of unseen test data",
+      "Exposes training data memorization",
+      "Ensures reliable real-world performance"
+     ],
+     "marks": 10
+    }
    ]
   }
+ ],
+ "formats": [
+  "mcq",
+  "short",
+  "long"
  ]
 }

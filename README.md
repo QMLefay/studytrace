@@ -14,9 +14,9 @@ StudyTrace is more than an LLM wrapper. The LLM only writes the study material. 
 
 ## What it does
 
-1. **Upload** a PDF, PPTX, TXT or Markdown file and set your exam date.
-2. **Gemini** splits the material into topics with prerequisites, flashcards and multiple-choice questions, constrained to a JSON schema.
-3. **Study.** Every answer goes to TopicTrace, which predicts the probability that you'll answer the next question on each topic correctly.
+1. **Upload** a PDF, PPTX, TXT or Markdown file, set your exam date, and pick the exam format: multiple choice, short answer, long answer, or any combination.
+2. **Gemini** splits the material into topics with prerequisites, flashcards and questions in those formats, constrained to a JSON schema. Flashcards are tuned to the format too: traps between similar terms for MCQ, exact definitions for short answers, structure and links between ideas for long answers.
+3. **Study.** Sessions mix question types to match the exam. Written answers are marked against an examiner-style list of key points (AI marking, with a keyword fallback, and the student can adjust the ticks); 60% of the points counts as correct. If one format lags behind the others, sessions add extra practice in it. Every answer goes to TopicTrace, which predicts the probability that you'll answer the next question on each topic correctly.
 4. **Mastery map.** A prerequisite graph is coloured solid / shaky / weak, so you can see where the gaps are.
 5. **Exam-date plan.** Each day's session goes to the topics where a review today raises your *exam-day* recall the most.
 

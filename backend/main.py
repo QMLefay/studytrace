@@ -12,7 +12,9 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import kt, scheduler
-from .llm import LLMError, generate_course
+from typing import Literal
+
+from .llm import LLMError, generate_course, generate_questions, grade_answer
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 DIST = os.path.join(ROOT, "frontend", "dist")
@@ -45,17 +47,33 @@ async def security_headers(request: Request, call_next):
     if request.url.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
     return response
+
+
 _hits: dict[str, deque] = defaultdict(deque)
+GRADES_PER_HOUR = int(os.environ.get("GRADES_PER_HOUR", "40"))
 
 
-def _rate_limit(ip: str):
-    q, now = _hits[ip], time.time()
+def _rate_limit(ip: str, bucket: str = "upload", limit: int | None = None):
+    limit = SHARED_KEY_LIMIT if limit is None else limit
+    q, now = _hits[f"{bucket}:{ip}"], time.time()
     while q and now - q[0] > 3600:
         q.popleft()
-    if len(q) >= SHARED_KEY_LIMIT:
-        raise HTTPException(429, "Upload limit reached for this hour on the shared AI key. "
+    if len(q) >= limit:
+        what = "AI marking" if bucket == "grade" else "Upload"
+        raise HTTPException(429, f"{what} limit reached for this hour on the shared AI key. "
                                  "Add your own free Gemini key in Settings to keep going.")
     q.append(now)
+
+
+def _check_key(request: Request, key: str | None, bucket: str = "upload", limit: int | None = None):
+    if key and (len(key) > 200 or not key.isascii()):
+        raise HTTPException(400, "That API key doesn't look valid.")
+    if not key:
+        ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "?").split(",")[0]
+        _rate_limit(ip.strip(), bucket, limit)
+
+
+Format = Literal["mcq", "short", "long"]
 
 
 @app.get("/api/health")
@@ -66,6 +84,7 @@ def health():
 class CourseRequest(BaseModel):
     text: str = Field(max_length=200_000)
     filename: str = Field(default="", max_length=255)
+    formats: list[Format] = Field(default_factory=lambda: ["mcq", "short", "long"], max_length=3)
 
 
 @app.post("/api/course")
@@ -74,17 +93,57 @@ def create_course(req: CourseRequest, request: Request, x_gemini_key: str | None
     text = req.text.strip()
     if len(text) < 200:
         raise HTTPException(400, "Couldn't find enough text in that file. Scanned PDFs without a text layer aren't supported yet.")
-    if x_gemini_key and (len(x_gemini_key) > 200 or not x_gemini_key.isascii()):
-        raise HTTPException(400, "That API key doesn't look valid.")
-    if not x_gemini_key:
-        ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "?").split(",")[0]
-        _rate_limit(ip)
+    _check_key(request, x_gemini_key)
     try:
-        course = generate_course(text[:MAX_CHARS], x_gemini_key or None)
+        course = generate_course(text[:MAX_CHARS], x_gemini_key or None, req.formats)
     except LLMError as e:
         raise HTTPException(502, str(e))
     course["source"] = req.filename
     return course
+
+
+class Card(BaseModel):
+    front: str = Field(max_length=2000)
+    back: str = Field(max_length=4000)
+
+
+class TopicMaterial(BaseModel):
+    name: str = Field(max_length=200)
+    summary: str = Field(default="", max_length=4000)
+    flashcards: list[Card] = Field(default_factory=list, max_length=30)
+
+
+class QuestionsRequest(BaseModel):
+    topics: list[TopicMaterial] = Field(min_length=1, max_length=40)
+    formats: list[Format] = Field(min_length=1, max_length=3)
+
+
+@app.post("/api/questions")
+def add_questions(req: QuestionsRequest, request: Request, x_gemini_key: str | None = Header(default=None)):
+    """Write questions for a newly chosen exam format, from the course's own topics and flashcards."""
+    _check_key(request, x_gemini_key)
+    try:
+        return generate_questions([t.model_dump() for t in req.topics], req.formats, x_gemini_key or None)
+    except LLMError as e:
+        raise HTTPException(502, str(e))
+
+
+class GradeRequest(BaseModel):
+    question: str = Field(max_length=3000)
+    key_points: list[str] = Field(min_length=1, max_length=15)
+    answer: str = Field(min_length=1, max_length=8000)
+
+
+@app.post("/api/grade")
+def grade(req: GradeRequest, request: Request, x_gemini_key: str | None = Header(default=None)):
+    """Mark a written answer against the question's key points."""
+    if any(len(p) > 600 for p in req.key_points):
+        raise HTTPException(400, "Key points are too long.")
+    _check_key(request, x_gemini_key, "grade", GRADES_PER_HOUR)
+    try:
+        return grade_answer(req.question, req.key_points, req.answer, x_gemini_key or None)
+    except LLMError as e:
+        raise HTTPException(502, str(e))
 
 
 class Review(BaseModel):

@@ -9,7 +9,10 @@ function normalize(s) {
   const st = { ...EMPTY, ...(s || {}) }
   st.settings = { ...EMPTY.settings, ...(st.settings || {}) }
   st.courses = Array.isArray(st.courses) ? st.courses.filter(c => c && c.id && Array.isArray(c.topics)) : []
-  st.courses.forEach(c => { if (!Array.isArray(c.history)) c.history = [] })
+  st.courses.forEach(c => {
+    if (!Array.isArray(c.history)) c.history = []
+    if (!Array.isArray(c.formats) || !c.formats.length) c.formats = ['mcq'] // older courses only had multiple choice
+  })
   return st
 }
 
@@ -95,15 +98,16 @@ export function useStore() {
 
 export const today = () => new Date().toLocaleDateString('en-CA') // YYYY-MM-DD, local time
 
-export function newCourse(course, examDate) {
+export function newCourse(course, examDate, formats) {
   return {
     id: crypto.randomUUID().slice(0, 8),
     createdAt: new Date().toISOString(),
     examDate,
     title: course.course_title,
     source: course.source || '',
+    formats: formats || course.formats || ['mcq'],
     topics: course.topics,
-    history: [], // [{topic, correct, t, kind, item}]
+    history: [], // [{topic, correct, t, kind, item, score?}]
   }
 }
 
