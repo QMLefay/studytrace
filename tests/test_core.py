@@ -27,10 +27,8 @@ def test_models_do_not_peek_at_the_answer_they_predict():
 def test_topictrace_ignores_topic_ids():
     m = TopicTrace().eval()
     S, C, M = _batch()
-    perm = torch.randperm(11)[1:]  # relabel topics 1..10
-    S2 = torch.cat([torch.zeros(1, dtype=torch.long), perm])[S].clamp(min=1)
-    relabeled = perm.unique().numel() == 10
-    assert relabeled and torch.allclose(m(S, C, M), m(S2, C, M), atol=1e-5)
+    relabel = torch.tensor([0, 5, 3, 9, 1, 10, 2, 8, 4, 7, 6])  # a permutation of topics 1..10
+    assert torch.allclose(m(S, C, M), m(relabel[S], C, M), atol=1e-5)
 
 
 def test_stability_grows_with_spaced_success_and_shrinks_on_failure():
