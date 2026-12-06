@@ -45,7 +45,35 @@ Two settings:
 * **Standard:** test students are new, but all skills appear in training. This is the usual KT benchmark.
 * **New topic:** 20% of skills are removed from training entirely, and test predictions are scored **only on those unseen skills**. This is the situation the app is actually in.
 
-<!-- results -->
+#### Results (AUC on held-out students, mean ± std over 3 seeds)
+
+**New topic: skills never seen in training.** This is the setting the app is in.
+
+| Model | Uses topic IDs | AUC | Accuracy |
+|---|---|---|---|
+| Per-skill mean | yes | 0.500 ± 0.000 | 0.661 |
+| PFA (logistic regression) | yes | 0.500 ± 0.000 | 0.661 |
+| ID-free logistic regression | no | 0.721 ± 0.007 | 0.718 |
+| DKT | yes | 0.545 ± 0.032 | 0.542 |
+| SAKT | yes | 0.558 ± 0.031 | 0.606 |
+| TopicTrace (ours) | no | **0.768 ± 0.017** | 0.751 |
+
+**Standard: new students, all skills seen in training.**
+
+| Model | Uses topic IDs | AUC | Accuracy |
+|---|---|---|---|
+| Per-skill mean | yes | 0.618 ± 0.002 | 0.664 |
+| PFA (logistic regression) | yes | 0.715 ± 0.004 | 0.708 |
+| ID-free logistic regression | no | 0.721 ± 0.004 | 0.717 |
+| DKT | yes | **0.823 ± 0.002** | 0.773 |
+| SAKT | yes | 0.753 ± 0.006 | 0.732 |
+| TopicTrace (ours) | no | 0.778 ± 0.002 | 0.757 |
+
+**What this shows**
+
+* On **unseen topics**, models that rely on topic IDs collapse. PFA and per-skill means fall to random (0.50), and DKT and SAKT reach only 0.55–0.56. **TopicTrace keeps 0.77 AUC, about 99% of its standard-setting score**, and beats the ID-free logistic regression by 0.05. So the attention over answer relations adds real signal beyond hand-made features.
+* On **seen topics**, DKT is still best (0.82). It can learn skill-specific difficulty and cross-skill correlations that an ID-free model can't, by design. TopicTrace gives up 0.045 AUC there to gain 0.22 AUC on new topics, which is the right trade for an app where every course is new. It also beats SAKT and PFA even in the standard setting.
+* The app serves the TopicTrace model from the standard split (seed 0).
 
 ### Calibration
 

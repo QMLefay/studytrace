@@ -1,0 +1,102 @@
+{
+ "new_topic": [
+  {
+   "model": "Per-skill mean",
+   "auc": 0.5,
+   "auc_std": 0.0,
+   "acc": 0.6613344163045749,
+   "runs": 3,
+   "uses_skill_ids": true
+  },
+  {
+   "model": "PFA (logistic regression)",
+   "auc": 0.5,
+   "auc_std": 0.0,
+   "acc": 0.6613344163045749,
+   "runs": 3,
+   "uses_skill_ids": true
+  },
+  {
+   "model": "ID-free logistic regression",
+   "auc": 0.721429877680995,
+   "auc_std": 0.007123996353622514,
+   "acc": 0.7177423123675121,
+   "runs": 3,
+   "uses_skill_ids": false
+  },
+  {
+   "model": "DKT",
+   "auc": 0.5450180654775085,
+   "auc_std": 0.031832092221817786,
+   "acc": 0.541845116532232,
+   "runs": 3,
+   "uses_skill_ids": true
+  },
+  {
+   "model": "SAKT",
+   "auc": 0.5575751724737336,
+   "auc_std": 0.031095502358636562,
+   "acc": 0.6056850368421939,
+   "runs": 3,
+   "uses_skill_ids": true
+  },
+  {
+   "model": "TopicTrace (ours)",
+   "auc": 0.7679569646728127,
+   "auc_std": 0.017319750027242824,
+   "acc": 0.7508356159801618,
+   "runs": 3,
+   "uses_skill_ids": false
+  }
+ ],
+ "standard": [
+  {
+   "model": "Per-skill mean",
+   "auc": 0.618394570164293,
+   "auc_std": 0.0018502114389047206,
+   "acc": 0.6638203115637928,
+   "runs": 3,
+   "uses_skill_ids": true
+  },
+  {
+   "model": "PFA (logistic regression)",
+   "auc": 0.7153362621135481,
+   "auc_std": 0.004441935016629333,
+   "acc": 0.7079592949615666,
+   "runs": 3,
+   "uses_skill_ids": true
+  },
+  {
+   "model": "ID-free logistic regression",
+   "auc": 0.7214142857236968,
+   "auc_std": 0.0038081415683764407,
+   "acc": 0.7168750753325921,
+   "runs": 3,
+   "uses_skill_ids": false
+  },
+  {
+   "model": "DKT",
+   "auc": 0.8229899047114948,
+   "auc_std": 0.001611929692522218,
+   "acc": 0.7727795014124212,
+   "runs": 3,
+   "uses_skill_ids": true
+  },
+  {
+   "model": "SAKT",
+   "auc": 0.753353527333655,
+   "auc_std": 0.006034007470376033,
+   "acc": 0.7322517746377413,
+   "runs": 3,
+   "uses_skill_ids": true
+  },
+  {
+   "model": "TopicTrace (ours)",
+   "auc": 0.777830788184792,
+   "auc_std": 0.0018852021601750508,
+   "acc": 0.7565525982877693,
+   "runs": 3,
+   "uses_skill_ids": false
+  }
+ ]
+}

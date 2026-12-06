@@ -161,24 +161,36 @@ def idfree_lr(train, test, held=None):
 # ------------------------------------------------------------------ main
 
 def run_setting(name, d, n_skills, held, seed, out, epochs):
+    """Run every model for one (setting, seed). Each model's result is saved as soon as it
+    finishes, so an interrupted run resumes at the next unfinished model."""
     tr, va, te = split_students(d, seed=seed)
     if held is not None:  # training never sees held-out skills
         tr, va = tr[~tr.skill.isin(held)], va[~va.skill.isin(held)]
     tr, va, te = to_sequences(tr), to_sequences(va), to_sequences(te)
     print(f"[{name} seed={seed}] train {len(tr)} val {len(va)} test {len(te)} sequences", flush=True)
-    res = {}
-    res["Per-skill mean"] = skill_mean(tr, te, held)
-    res["PFA (logistic regression)"] = pfa(tr, te, n_skills, held)
-    res["ID-free logistic regression"] = idfree_lr(tr, te, held)
-    print(" ", res, flush=True)
+    part = os.path.join(out, "runs", f"{name}_{seed}.partial.json")
+    res = json.load(open(part)) if os.path.exists(part) else {}
+
+    def done(mname, fn):
+        if mname not in res:
+            res[mname] = fn()
+            print(f"  {mname}: {res[mname]}", flush=True)
+            json.dump(res, open(part, "w"), indent=1)
+
+    done("Per-skill mean", lambda: skill_mean(tr, te, held))
+    done("PFA (logistic regression)", lambda: pfa(tr, te, n_skills, held))
+    done("ID-free logistic regression", lambda: idfree_lr(tr, te, held))
     for mname, ctor in [("DKT", lambda: DKT(n_skills)), ("SAKT", lambda: SAKT(n_skills)),
                         ("TopicTrace (ours)", lambda: TopicTrace())]:
-        print(f" training {mname}", flush=True)
-        m = train_neural(ctor(), tr, va, epochs=epochs, seed=seed)
-        res[mname] = predict_neural(m, te, held)
-        print(f"  {mname}: {res[mname]}", flush=True)
-        if mname.startswith("TopicTrace") and held is None and seed == 0 and not os.path.exists(os.path.join(out, "topictrace.pt")):
-            torch.save(m.state_dict(), os.path.join(out, "topictrace.pt"))
+        def fit(mname=mname, ctor=ctor):
+            print(f" training {mname}", flush=True)
+            m = train_neural(ctor(), tr, va, epochs=epochs, seed=seed)
+            if mname.startswith("TopicTrace") and held is None and seed == 0 \
+                    and not os.path.exists(os.path.join(out, "topictrace.pt")):
+                torch.save(m.state_dict(), os.path.join(out, "topictrace.pt"))
+            return predict_neural(m, te, held)
+        done(mname, fit)
+    os.remove(part)
     return res
 
 
@@ -200,14 +212,14 @@ def main():
     for setting in a.settings.split(","):
         for seed in range(a.seeds):
             f = os.path.join(runs_dir, f"{setting}_{seed}.json")
-            if os.path.exists(f):
+            if os.path.exists(f) and not f.endswith(".partial.json"):
                 print(f"skip {setting} seed {seed} (done)")
                 continue
             held = split_skills(d, seed=seed) if setting == "new_topic" else None
             res = run_setting(setting, d, n_skills, held, seed, a.out, a.epochs)
             json.dump(res, open(f, "w"), indent=1)
     all_res = {}
-    for f in sorted(os.listdir(runs_dir)):
+    for f in sorted(x for x in os.listdir(runs_dir) if not x.endswith(".partial.json")):
         setting = f.rsplit("_", 1)[0]
         all_res.setdefault(setting, []).append(json.load(open(os.path.join(runs_dir, f))))
     json.dump(all_res, open(os.path.join(a.out, "results.json"), "w"), indent=1)
