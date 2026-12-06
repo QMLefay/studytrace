@@ -18,7 +18,7 @@ jobs:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          if [ -z "$HF_TOKEN" ]; then echo "HF_TOKEN secret not set, skipping deploy"; exit 0; fi
+          if [ -z "$HF_TOKEN" ]; then echo "::warning::HF_TOKEN secret not set, skipping deploy"; exit 0; fi
           pip install -q huggingface_hub
           python - <<'PY'
           import os
@@ -39,5 +39,5 @@ jobs:
           api.upload_file(path_or_fileobj=(header + open("README.md").read()).encode(), path_in_repo="README.md",
                           repo_id=repo, repo_type="space", commit_message="Space config")
           print(f"Deployed: https://huggingface.co/spaces/{repo}")
-          print(f"App URL:  https://{user.lower()}-studytrace.hf.space")
+          print(f"::notice title=Deployed::App https://{user.lower()}-studytrace.hf.space | Space https://huggingface.co/spaces/{repo}")
           PY
