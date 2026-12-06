@@ -7,6 +7,7 @@ import Exam from './pages/Exam.jsx'
 import ModelPage from './pages/ModelPage.jsx'
 import Settings from './pages/Settings.jsx'
 import Icon, { Logo } from './components/Icon.jsx'
+import InstallButton from './components/InstallButton.jsx'
 
 function useHash() {
   const [hash, setHash] = useState(window.location.hash.slice(1) || '/')
@@ -66,6 +67,7 @@ export default function App() {
               <a href="#/model" className={active('model')}>How it works</a>
               <a href="#/settings" className={active('settings')}>Settings</a>
             </nav>
+            <InstallButton compact />
             <button className="theme-toggle" onClick={toggleTheme} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}>
               <span className="flip"><Icon name="moon" size={17} /><Icon name="sun" size={17} /></span>
             </button>

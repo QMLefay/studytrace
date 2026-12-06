@@ -93,6 +93,7 @@ const fmtDate = d => new Date(d + 'T00:00').toLocaleDateString(undefined, { mont
 export default function Course({ course, store }) {
   const [data, setData] = useState(null)
   const [err, setErr] = useState('')
+  const [offline, setOffline] = useState(false)
   const [view, setView] = useState(() => localStorage.getItem('studytrace.mapView') || '2d')
   const pickView = v => { setView(v); try { localStorage.setItem('studytrace.mapView', v) } catch { /* ignore */ } }
   const orbit = useMemo(() => {
@@ -114,7 +115,12 @@ export default function Course({ course, store }) {
       topics: topicsWithReviews(course),
       history: course.history.map(h => ({ topic: h.topic, correct: h.correct, ms: h.ms ?? null, hint: !!h.hint })),
       exam_date: course.examDate, today: today(), per_day: perDay,
-    }).then(setData).catch(e => setErr(e.message))
+    }).then(d => { setData(d); setOffline(false); try { localStorage.setItem(`studytrace.mastery.${course.id}`, JSON.stringify(d)) } catch { /* full */ } })
+      .catch(e => {
+        // offline: fall back to the last estimate saved on this device
+        const cached = (() => { try { return JSON.parse(localStorage.getItem(`studytrace.mastery.${course.id}`)) } catch { return null } })()
+        if (cached) { setData(cached); setOffline(true) } else setErr(navigator.onLine ? e.message : "You're offline. Mastery estimates need a connection the first time; practice still works.")
+      })
   }, [course.history.length, course.examDate, perDay])
 
   const todayPlan = data?.schedule.find(d => d.date === today())
@@ -152,6 +158,7 @@ export default function Course({ course, store }) {
       </div>
 
       {err && <div className="alert alert-error" style={{ marginBottom: 20 }}><Icon name="info" size={16} />{err}</div>}
+      {offline && <div className="alert alert-info" style={{ marginBottom: 20 }}><Icon name="info" size={16} />You're offline, so this shows your last saved estimates. Flashcards and multiple choice still work; answers sync into the model when you're back online.</div>}
 
       <Tilt max={2} className="card stats">
         <div className="stat"><div className="label">Days to exam</div><div className="value">{data ? data.days_left : '–'}</div><div className="sub">{fmtDate(course.examDate)}</div></div>

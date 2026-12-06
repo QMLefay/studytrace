@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useInstall } from '../components/InstallButton.jsx'
 import Icon from '../components/Icon.jsx'
 import { listSnapshots, requestPersistence, storageStatus } from '../lib/db.js'
 import { decryptBackup, encryptBackup, isEncryptedBackup } from '../lib/crypto.js'
@@ -47,6 +48,7 @@ function PassphraseModal({ mode, onSubmit, onClose }) {
 }
 
 export default function Settings({ store }) {
+  const app = useInstall()
   const { state, setState } = store
   const [status, setStatus] = useState(null)
   const [snaps, setSnaps] = useState([])
@@ -112,6 +114,19 @@ export default function Settings({ store }) {
         <div className="setting-row">
           <div className="text"><h3>Topics per day</h3><p>How many topics your daily plan includes. Each topic is about 6 questions.</p></div>
           <input className="input" style={{ width: 90 }} type="number" min="1" max="12" value={state.settings.perDay} onChange={e => setPerDay(+e.target.value)} />
+        </div>
+      </section>
+
+      <section className="card card-pad">
+        <h2 style={{ marginBottom: 14 }}>App</h2>
+        <div className="setting-row">
+          <div className="text">
+            <h3 className="row" style={{ gap: 8 }}><Icon name="download" size={16} /> Install StudyTrace</h3>
+            <p>{app.installed ? 'Installed. It opens in its own window and works offline for practice.'
+              : app.ios ? 'On iPhone or iPad: tap Share, then "Add to Home Screen". It then opens like an app and works offline for practice.'
+              : 'Add it to your home screen or desktop. It opens in its own window, and flashcards and multiple choice work offline.'}</p>
+          </div>
+          {!app.installed && app.canPrompt && <button className="btn" onClick={app.install}>Install app</button>}
         </div>
       </section>
 
