@@ -1,82 +1,247 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { uploadCourse } from '../api.js'
 import { newCourse, today } from '../store.js'
 import { go } from '../App.jsx'
+import Icon from '../components/Icon.jsx'
 
 const inDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA') }
 const daysUntil = d => Math.round((new Date(d) - new Date(today())) / 86400000)
+const MAX_MB = 50
+const toUpload = () => { const el = document.getElementById('upload'); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); el?.querySelector('input[type=file]')?.click() }
 
-export default function Home({ store }) {
-  const { state, setState } = store
+function UploadCard({ store }) {
   const [file, setFile] = useState(null)
   const [exam, setExam] = useState(inDays(14))
-  const [busy, setBusy] = useState(false)
+  const [stage, setStage] = useState('')
   const [err, setErr] = useState('')
+  const [drag, setDrag] = useState(false)
+  const input = useRef(null)
+  const busy = !!stage
+
+  const pick = f => {
+    setErr('')
+    if (!f) return
+    if (!/\.(pdf|pptx|txt|md)$/i.test(f.name)) return setErr('Use a PDF, PPTX, TXT or Markdown file.')
+    if (f.size > MAX_MB * 1024 * 1024) return setErr(`That file is over ${MAX_MB} MB.`)
+    setFile(f)
+  }
 
   const add = course => {
     const c = newCourse(course, exam)
-    setState(s => ({ ...s, courses: [c, ...s.courses] }))
+    store.addCourse(c)
     go(`/course/${c.id}`)
   }
 
   const submit = async e => {
     e.preventDefault()
     if (!file) return setErr('Choose a file first.')
-    setBusy(true); setErr('')
-    try { add(await uploadCourse(file, state.settings.geminiKey)) }
+    setErr('')
+    try { add(await uploadCourse(file, store.geminiKey, setStage)) }
     catch (e) { setErr(e.message) }
-    finally { setBusy(false) }
+    finally { setStage('') }
   }
 
   const demo = async () => add(await (await fetch('/demo.json')).json())
 
-  const remove = id => {
-    if (confirm('Delete this course and its progress?'))
-      setState(s => ({ ...s, courses: s.courses.filter(c => c.id !== id) }))
+  return (
+    <form className="card upload-card stack" onSubmit={submit} id="upload">
+      <div>
+        <h2>Create a course</h2>
+        <p className="muted small" style={{ marginTop: 4 }}>Your file is read in your browser. Only its text is sent to generate questions, and it isn't stored.</p>
+      </div>
+      {!file ? (
+        <label className={`dropzone ${drag ? 'drag' : ''}`}
+          onDragOver={e => { e.preventDefault(); setDrag(true) }} onDragLeave={() => setDrag(false)}
+          onDrop={e => { e.preventDefault(); setDrag(false); pick(e.dataTransfer.files[0]) }}>
+          <input ref={input} type="file" accept=".pdf,.pptx,.txt,.md" onChange={e => pick(e.target.files[0])} />
+          <span className="icon-circle"><Icon name="upload" /></span>
+          <span><strong>Choose lecture notes</strong> or drop them here</span>
+          <span className="hint">PDF, PowerPoint (.pptx), TXT or Markdown · up to {MAX_MB} MB</span>
+        </label>
+      ) : (
+        <div className="file-chip">
+          <Icon name="file" />
+          <span className="name">{file.name}</span>
+          <span className="muted small num">{(file.size / 1024 / 1024).toFixed(1)} MB</span>
+          {!busy && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setFile(null)} aria-label="Remove file"><Icon name="x" size={16} /></button>}
+        </div>
+      )}
+      <label className="field">
+        <span>Exam date</span>
+        <input className="input" type="date" value={exam} min={inDays(1)} onChange={e => setExam(e.target.value)} required />
+      </label>
+      {busy && <div className="stack" style={{ gap: 8 }}><div className="progress-line"><div /></div><span className="hint">{stage}… this usually takes 10–30 seconds.</span></div>}
+      {err && <div className="alert alert-error"><Icon name="info" size={16} /><span>{err}</span></div>}
+      <button className="btn btn-primary btn-lg btn-block" disabled={busy}>{busy ? 'Working…' : 'Create course'}</button>
+      <p className="small muted" style={{ textAlign: 'center' }}>
+        No notes to hand? <button type="button" className="link-btn" onClick={demo}>Open a demo course</button>
+      </p>
+    </form>
+  )
+}
+
+function CourseCard({ c, onDelete }) {
+  const left = daysUntil(c.examDate)
+  const answered = new Set(c.history.map(h => h.topic)).size
+  return (
+    <div className="card course-card">
+      <div className="spread" style={{ alignItems: 'flex-start' }}>
+        <a href={`#/course/${c.id}`} style={{ color: 'inherit' }}><h3>{c.title}</h3></a>
+        <button className="btn btn-ghost btn-sm" onClick={onDelete} aria-label={`Delete ${c.title}`} title="Delete course"><Icon name="trash" size={16} /></button>
+      </div>
+      <div className="meta">
+        <span>{c.topics.length} topics</span>
+        <span>{answered}/{c.topics.length} started</span>
+        <span>{c.history.length} answers</span>
+      </div>
+      <div className="spread">
+        <span className={`small ${left <= 3 && left >= 0 ? 'badge weak' : 'muted'}`}>
+          {left > 0 ? `Exam in ${left} day${left === 1 ? '' : 's'}` : left === 0 ? 'Exam today' : 'Exam passed'}
+        </span>
+        <a className="btn btn-sm" href={`#/course/${c.id}`}>Open <Icon name="arrowRight" size={15} /></a>
+      </div>
+    </div>
+  )
+}
+
+const RESULTS = [['TopicTrace (ours)', 0.768, true], ['SAKT', 0.558], ['DKT', 0.545], ['PFA', 0.5]]
+
+function Landing() {
+  return (
+    <>
+      <section className="section">
+        <div className="section-head">
+          <div className="eyebrow">How it works</div>
+          <h2>From lecture notes to an exam plan in three steps</h2>
+        </div>
+        <div className="steps">
+          {[
+            ['Upload your notes', 'Slides or notes become topics, prerequisites, flashcards and multiple-choice questions.'],
+            ['Practise', 'Every answer updates a trained model of what you know, topic by topic.'],
+            ['Follow the plan', 'Each day you get the topics that will raise your exam-day recall the most, scheduled back from your exam date.'],
+          ].map(([t, d], i) => (
+            <div className="card step" key={t}>
+              <div className="step-n">0{i + 1}</div>
+              <h3>{t}</h3>
+              <p>{d}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="section proof">
+        <div>
+          <div className="eyebrow">The model</div>
+          <h2 style={{ fontSize: '1.5rem', letterSpacing: '-0.025em', marginTop: 6 }}>Built to handle topics it has never seen</h2>
+          <p className="muted" style={{ marginTop: 10 }}>
+            Standard knowledge-tracing models learn one embedding per topic, so they break on a new course. TopicTrace never looks at a topic's identity, only at how you've answered related questions. It was trained and evaluated on 337,000 real student answers.
+          </p>
+          <a href="#/model" className="btn" style={{ marginTop: 18 }}>Read the evaluation <Icon name="arrowRight" size={15} /></a>
+        </div>
+        <div className="card card-pad">
+          <div className="spread" style={{ marginBottom: 14 }}>
+            <h3>Accuracy on unseen topics</h3>
+            <span className="hint">AUC, 3 seeds</span>
+          </div>
+          <div className="bars">
+            {RESULTS.map(([name, auc, ours]) => (
+              <div className={`bar-row ${ours ? 'ours' : ''}`} key={name}>
+                <span>{name}</span>
+                <div className="bar-track"><div className="bar-fill" style={{ width: `${((auc - 0.4) / 0.4) * 100}%` }} /></div>
+                <span className="num" style={{ textAlign: 'right' }}>{auc.toFixed(2)}</span>
+              </div>
+            ))}
+          </div>
+          <p className="hint" style={{ marginTop: 12 }}>0.50 is random guessing. Axis starts at 0.40.</p>
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="steps">
+          {[
+            ['shield', 'Private by default', 'No account. Your courses and answers stay in this browser and are never uploaded.'],
+            ['history', 'Protected from loss', 'Saved to durable browser storage, with automatic snapshots you can roll back to.'],
+            ['lock', 'Encrypted backups', 'Export a passphrase-protected backup (AES-256) and restore it on any device.'],
+          ].map(([icon, t, d]) => (
+            <div key={t} className="step" style={{ padding: '4px 0' }}>
+              <Icon name={icon} size={20} />
+              <h3>{t}</h3>
+              <p>{d}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+    </>
+  )
+}
+
+export default function Home({ store }) {
+  const { state } = store
+  const [confirmId, setConfirmId] = useState(null)
+  const hasCourses = state.courses.length > 0
+
+  const remove = async id => {
+    await store.takeSnapshot('before delete')
+    store.setState(s => ({ ...s, courses: s.courses.filter(c => c.id !== id) }))
+    setConfirmId(null)
   }
+  const toDelete = state.courses.find(c => c.id === confirmId)
 
   return (
     <>
-      <section className="hero">
-        <h1>Turn your lecture notes into an exam plan that adapts to you.</h1>
-        <p className="lead">
-          Upload slides or notes. StudyTrace builds flashcards and quizzes, and then a trained
-          knowledge-tracing model follows what you actually know. It plans your reviews backward
-          from your exam date.
-        </p>
-      </section>
-
-      <form className="card upload" onSubmit={submit}>
-        <h2>New course</h2>
-        <label className="drop">
-          <input type="file" accept=".pdf,.pptx,.txt,.md" onChange={e => setFile(e.target.files[0])} />
-          <span>{file ? file.name : 'Choose a PDF, PPTX, TXT or Markdown file'}</span>
-        </label>
-        <div className="row">
-          <label>Exam date <input type="date" value={exam} min={inDays(1)} onChange={e => setExam(e.target.value)} /></label>
-          <button className="primary" disabled={busy}>{busy ? 'Reading your notes… (up to a minute)' : 'Create course'}</button>
+      {hasCourses ? (
+        <div className="stack" style={{ gap: 28 }}>
+          <div className="page-head" style={{ marginBottom: 0 }}>
+            <div>
+              <h1>Your courses</h1>
+              <p className="muted" style={{ marginTop: 6 }}>Pick up where you left off, or add notes for another exam.</p>
+            </div>
+            <button className="btn btn-primary" onClick={toUpload}><Icon name="upload" size={16} /> New course</button>
+          </div>
+          <div className="course-grid">
+            {state.courses.map(c => <CourseCard key={c.id} c={c} onDelete={() => setConfirmId(c.id)} />)}
+          </div>
+          <div style={{ maxWidth: 520 }}><UploadCard store={store} /></div>
         </div>
-        {err && <p className="error">{err}</p>}
-        <p className="muted small">No notes handy? <button type="button" className="link" onClick={demo}>Try a demo course</button> on linear regression.</p>
-      </form>
-
-      {state.courses.length > 0 && <h2>My courses</h2>}
-      <div className="grid">
-        {state.courses.map(c => {
-          const left = daysUntil(c.examDate)
-          return (
-            <div key={c.id} className="card course-card">
-              <a href={`#/course/${c.id}`}><h3>{c.title}</h3></a>
-              <p className="muted small">{c.topics.length} topics · {c.history.length} answers</p>
-              <p className={left <= 3 ? 'warn' : ''}>{left > 0 ? `Exam in ${left} day${left === 1 ? '' : 's'}` : left === 0 ? 'Exam today' : 'Exam passed'}</p>
+      ) : (
+        <>
+          <section className="hero">
+            <div>
+              <div className="eyebrow">Adaptive exam preparation</div>
+              <h1 style={{ marginTop: 12 }}>Know exactly what to study before your exam.</h1>
+              <p className="lede">
+                Upload your lecture notes. StudyTrace writes the flashcards and quizzes, tracks what you've mastered with a trained model, and plans every review back from your exam date.
+              </p>
               <div className="row">
-                <a className="button primary" href={`#/course/${c.id}`}>Open</a>
-                <button className="ghost" onClick={() => remove(c.id)}>Delete</button>
+                <button className="btn btn-primary btn-lg" onClick={toUpload}>Upload notes</button>
+                <a href="#/model" className="btn btn-lg">How it works</a>
+              </div>
+              <div className="hero-meta">
+                <span><Icon name="check" size={15} /> Free</span>
+                <span><Icon name="check" size={15} /> No sign-up</span>
+                <span><Icon name="check" size={15} /> Progress stays on your device</span>
               </div>
             </div>
-          )
-        })}
-      </div>
+            <UploadCard store={store} />
+          </section>
+          <Landing />
+        </>
+      )}
+
+      {toDelete && (
+        <div className="modal-back" onClick={() => setConfirmId(null)}>
+          <div className="card modal" role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
+            <h2>Delete “{toDelete.title}”?</h2>
+            <p className="muted small" style={{ margin: '6px 0 18px' }}>
+              Its {toDelete.history.length} answers will be removed. A snapshot is saved first, so you can restore it from Settings.
+            </p>
+            <div className="row" style={{ justifyContent: 'flex-end' }}>
+              <button className="btn" onClick={() => setConfirmId(null)}>Cancel</button>
+              <button className="btn btn-primary" onClick={() => remove(toDelete.id)}>Delete course</button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   )
 }

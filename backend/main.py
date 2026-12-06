@@ -19,7 +19,32 @@ DIST = os.path.join(ROOT, "frontend", "dist")
 MAX_CHARS = 120_000
 SHARED_KEY_LIMIT = int(os.environ.get("UPLOADS_PER_HOUR", "6"))
 
-app = FastAPI(title="StudyTrace")
+app = FastAPI(title="StudyTrace", docs_url=None, redoc_url=None, openapi_url=None)
+
+# Same policy as vercel.json, so self-hosted and local runs are protected too.
+SECURITY_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; "
+        "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    ),
+    "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
+}
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    for k, v in SECURITY_HEADERS.items():
+        response.headers.setdefault(k, v)
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
 _hits: dict[str, deque] = defaultdict(deque)
 
 
@@ -39,8 +64,8 @@ def health():
 
 
 class CourseRequest(BaseModel):
-    text: str
-    filename: str = ""
+    text: str = Field(max_length=200_000)
+    filename: str = Field(default="", max_length=255)
 
 
 @app.post("/api/course")
@@ -49,6 +74,8 @@ def create_course(req: CourseRequest, request: Request, x_gemini_key: str | None
     text = req.text.strip()
     if len(text) < 200:
         raise HTTPException(400, "Couldn't find enough text in that file. Scanned PDFs without a text layer aren't supported yet.")
+    if x_gemini_key and (len(x_gemini_key) > 200 or not x_gemini_key.isascii()):
+        raise HTTPException(400, "That API key doesn't look valid.")
     if not x_gemini_key:
         ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "?").split(",")[0]
         _rate_limit(ip)
@@ -61,27 +88,27 @@ def create_course(req: CourseRequest, request: Request, x_gemini_key: str | None
 
 
 class Review(BaseModel):
-    t: str
+    t: str = Field(max_length=40)
     correct: bool
 
 
 class Topic(BaseModel):
-    name: str
-    prerequisites: list[str] = []
-    reviews: list[Review] = []
+    name: str = Field(max_length=200)
+    prerequisites: list[str] = Field(default_factory=list, max_length=50)
+    reviews: list[Review] = Field(default_factory=list, max_length=20_000)
 
 
 class Answer(BaseModel):
-    topic: str
+    topic: str = Field(max_length=200)
     correct: bool
 
 
 class MasteryRequest(BaseModel):
-    topics: list[Topic]
-    history: list[Answer] = Field(default_factory=list, description="all answers, oldest first")
-    exam_date: str
-    today: str | None = None
-    per_day: int = 4
+    topics: list[Topic] = Field(max_length=60)
+    history: list[Answer] = Field(default_factory=list, max_length=20_000, description="all answers, oldest first")
+    exam_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}")
+    today: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}")
+    per_day: int = Field(default=4, ge=1, le=12)
 
 
 @app.post("/api/mastery")

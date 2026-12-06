@@ -6,6 +6,8 @@
 
 StudyTrace is more than an LLM wrapper. The LLM only writes the study material. Deciding *what you know* and *what to study next* is done by **TopicTrace**, a knowledge-tracing model trained here on 337k real student answers. A spaced-repetition scheduler then plans every review backward from your exam date.
 
+![Landing page](docs/landing.png)
+
 | Mastery map and exam plan | Quiz with explanations |
 |---|---|
 | ![Course dashboard](docs/mastery_after_session.png) | ![Quiz](docs/quiz.png) |
@@ -91,6 +93,18 @@ Each topic has a memory stability *S* (in days), replayed from its review histor
 * caps review intervals at half the remaining days, so the last review lands before the exam,
 * fills each day's slots with the topics whose exam-day recall gains most from a review today,
 * and on the day before the exam schedules a final pass over everything.
+
+## Privacy, security and data safety
+
+There are no accounts and no server database. Courses and answers live only in the student's browser, so the browser has to keep them safe.
+
+* **Durable storage.** IndexedDB is the primary store, with a localStorage mirror; on load the newer copy wins, so one failed write never loses data. The app asks the browser for persistent storage (`navigator.storage.persist()`) so data isn't evicted under storage pressure. Edits are flushed when the tab is hidden or closed.
+* **Automatic snapshots.** A snapshot is taken every 10 minutes of study, and before any delete or restore. The last 20 are kept and can be restored from Settings.
+* **Multi-tab safety.** A `BroadcastChannel` reloads other open tabs after a save, so a stale tab can't overwrite newer progress.
+* **Encrypted backups.** Export uses AES-256-GCM through the Web Crypto API, with a key derived from the student's passphrase by PBKDF2-SHA-256 (600,000 iterations, random salt and IV). GCM authenticates the file, so a wrong passphrase or a tampered backup is rejected rather than half-imported.
+* **Secrets at rest.** An optional personal Gemini key is encrypted with a non-extractable AES-GCM device key held in IndexedDB. It never sits in storage as plain text, and it is never copied into snapshots or backups.
+* **Minimal data to the server.** PDFs and slides are parsed in the browser. Only the extracted text is sent to generate questions, and the server doesn't store it. Mastery requests carry only topic names and right/wrong outcomes.
+* **HTTP hardening.** A strict Content-Security-Policy (same-origin scripts only, no framing), HSTS, `nosniff`, `Referrer-Policy`, `Permissions-Policy` and COOP headers are set both on Vercel and in the FastAPI app. API inputs have length limits, and requests that use the shared key are rate-limited per IP.
 
 ## Architecture
 

@@ -1,7 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { go } from '../App.jsx'
+import Icon from '../components/Icon.jsx'
 
 const shuffle = a => a.map(x => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(p => p[1])
+const LETTERS = 'ABCDEF'
 
 // Pick items for each topic, least-recently-seen first: flashcards to recall, then quiz questions to check.
 function buildSession(course, names) {
@@ -17,7 +19,6 @@ function buildSession(course, names) {
       .slice(0, n)
     items.push(...pick(t.flashcards || [], 'card', 3), ...pick(t.quiz || [], 'quiz', 3))
   }
-  // interleave topics, keeping cards before quiz questions within each topic
   return shuffle(items).sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'card' ? -1 : 1))
 }
 
@@ -28,70 +29,119 @@ export default function Study({ course, store, topics }) {
   const [flipped, setFlipped] = useState(false)
   const [choice, setChoice] = useState(null)
   const [score, setScore] = useState({ right: 0, total: 0 })
+  const it = items[i]
+  const done = i >= items.length
 
   const record = correct => {
-    const it = items[i]
     store.updateCourse(course.id, c => ({
       ...c,
       history: [...c.history, { topic: it.topic, correct, t: new Date().toISOString(), kind: it.kind, item: it.item }],
     }))
     setScore(s => ({ right: s.right + (correct ? 1 : 0), total: s.total + 1 }))
   }
-  const next = () => { setI(i + 1); setFlipped(false); setChoice(null) }
+  const next = () => { setI(n => n + 1); setFlipped(false); setChoice(null) }
+  const grade = ok => { record(ok); next() }
+  const answer = k => { if (choice === null && k < it.options.length) { setChoice(k); record(k === it.answer_index) } }
 
-  if (!items.length) return <p>No questions for these topics. <a href={`#/course/${course.id}`}>Back</a></p>
+  useEffect(() => {
+    if (done) return
+    const onKey = e => {
+      if (e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey) return
+      const k = e.key.toLowerCase()
+      if (it.kind === 'card') {
+        if (!flipped && (k === ' ' || k === 'enter')) { e.preventDefault(); setFlipped(true) }
+        else if (flipped && k === '1') grade(false)
+        else if (flipped && k === '2') grade(true)
+      } else {
+        const idx = '1234'.indexOf(k) >= 0 ? '1234'.indexOf(k) : 'abcd'.indexOf(k)
+        if (choice === null && idx >= 0) answer(idx)
+        else if (choice !== null && (k === 'enter' || k === ' ')) { e.preventDefault(); next() }
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
 
-  if (i >= items.length) {
+  if (!items.length) return <div className="card card-pad">No questions for these topics. <a href={`#/course/${course.id}`}>Back to course</a></div>
+
+  if (done) {
+    const pct = score.total ? Math.round((score.right / score.total) * 100) : 0
     return (
-      <div className="card center">
-        <h1>Session done 🎉</h1>
-        <p className="lead">You got {score.right} of {score.total} right.</p>
-        <p className="muted">The model has updated your mastery estimates and your plan.</p>
-        <button className="primary big" onClick={() => go(`/course/${course.id}`)}>See updated mastery map</button>
+      <div className="study">
+        <div className="card done-card">
+          <div className="eyebrow">Session complete</div>
+          <div className="done-score">{score.right}/{score.total}</div>
+          <p className="muted">{pct}% correct across {names.length} topic{names.length === 1 ? '' : 's'}. Your mastery estimates and plan have been updated.</p>
+          <div className="row" style={{ justifyContent: 'center', marginTop: 24 }}>
+            <button className="btn btn-primary btn-lg" onClick={() => go(`/course/${course.id}`)}>See updated mastery <Icon name="arrowRight" size={16} /></button>
+          </div>
+        </div>
       </div>
     )
   }
 
-  const it = items[i]
   return (
     <div className="study">
-      <div className="progress"><div style={{ width: `${(i / items.length) * 100}%` }} /></div>
-      <p className="muted small">{it.topic} · {it.kind === 'card' ? 'Flashcard' : `Quiz · ${it.difficulty}`} · {i + 1} of {items.length}</p>
+      <div className="study-top">
+        <button className="btn btn-ghost btn-sm" onClick={() => go(`/course/${course.id}`)} aria-label="End session"><Icon name="x" size={16} /></button>
+        <div className="study-progress"><div style={{ width: `${(i / items.length) * 100}%` }} /></div>
+        <span className="study-count">{i + 1} / {items.length}</span>
+      </div>
 
-      {it.kind === 'card' ? (
-        <div className="card flash" onClick={() => setFlipped(true)}>
-          <p className="q">{it.front}</p>
-          {flipped ? <p className="a">{it.back}</p> : <p className="muted small">Try to recall the answer, then tap to reveal it.</p>}
-          {flipped && (
-            <div className="row center-row" onClick={e => e.stopPropagation()}>
-              <button className="bad" onClick={() => { record(false); next() }}>I didn't know it</button>
-              <button className="good" onClick={() => { record(true); next() }}>I knew it</button>
+      <div className="card q-card">
+        <div className="q-meta">
+          <span>{it.topic}</span><span className="dot" />
+          <span>{it.kind === 'card' ? 'Flashcard' : 'Multiple choice'}</span>
+          {it.kind === 'quiz' && it.difficulty && <><span className="dot" /><span style={{ textTransform: 'capitalize' }}>{it.difficulty}</span></>}
+        </div>
+
+        {it.kind === 'card' ? (
+          <>
+            <p className="q-text">{it.front}</p>
+            {flipped && <div className="answer">{it.back}</div>}
+            {!flipped ? (
+              <div className="reveal"><button className="btn btn-primary btn-lg btn-block" onClick={() => setFlipped(true)}>Show answer</button></div>
+            ) : (
+              <div className="grade">
+                <button className="btn btn-lg" onClick={() => grade(false)}><Icon name="x" size={16} /> Didn't know</button>
+                <button className="btn btn-lg btn-primary" onClick={() => grade(true)}><Icon name="check" size={16} /> Knew it</button>
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <p className="q-text">{it.question}</p>
+            <div className="options">
+              {it.options.map((o, k) => {
+                const cls = choice === null ? '' : k === it.answer_index ? 'right' : k === choice ? 'wrong' : 'dim'
+                return (
+                  <button key={k} className={`option ${cls}`} disabled={choice !== null} onClick={() => answer(k)}>
+                    <span className="letter">{LETTERS[k]}</span><span>{o}</span>
+                  </button>
+                )
+              })}
             </div>
-          )}
-        </div>
-      ) : (
-        <div className="card">
-          <p className="q">{it.question}</p>
-          <div className="options">
-            {it.options.map((o, k) => {
-              const cls = choice === null ? '' : k === it.answer_index ? 'right' : k === choice ? 'wrong' : 'dim'
-              return (
-                <button key={k} className={`option ${cls}`} disabled={choice !== null}
-                  onClick={() => { setChoice(k); record(k === it.answer_index) }}>{o}</button>
-              )
-            })}
-          </div>
-          {choice !== null && (
-            <>
-              <p className={choice === it.answer_index ? 'good-text' : 'bad-text'}>
-                {choice === it.answer_index ? 'Correct.' : 'Not quite.'} {it.explanation}
-              </p>
-              <button className="primary" onClick={next}>Next</button>
-            </>
-          )}
-        </div>
-      )}
-      <button className="link" onClick={() => go(`/course/${course.id}`)}>End session</button>
+            {choice !== null && (
+              <>
+                <div className="feedback">
+                  <Icon name={choice === it.answer_index ? 'check' : 'info'} size={18} style={{ color: choice === it.answer_index ? 'var(--solid)' : 'var(--weak)' }} />
+                  <span><strong>{choice === it.answer_index ? 'Correct.' : `The answer is ${LETTERS[it.answer_index]}.`}</strong> {it.explanation}</span>
+                </div>
+                <div className="reveal" style={{ paddingTop: 18 }}><button className="btn btn-primary btn-lg btn-block" onClick={next}>Continue</button></div>
+              </>
+            )}
+          </>
+        )}
+      </div>
+
+      <div className="study-foot">
+        <span>{score.right} of {score.total} correct so far</span>
+        <span className="shortcuts">
+          {it.kind === 'card'
+            ? (flipped ? <><span className="kbd">1</span> didn't know <span className="kbd">2</span> knew it</> : <><span className="kbd">Space</span> show answer</>)
+            : (choice === null ? <><span className="kbd">1</span>–<span className="kbd">4</span> answer</> : <><span className="kbd">Enter</span> continue</>)}
+        </span>
+      </div>
     </div>
   )
 }

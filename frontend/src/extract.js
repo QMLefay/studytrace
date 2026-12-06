@@ -6,7 +6,7 @@ import JSZip from 'jszip'
 pdfjs.GlobalWorkerOptions.workerSrc = workerSrc
 
 async function pdfText(buf) {
-  const doc = await pdfjs.getDocument({ data: buf }).promise
+  const doc = await pdfjs.getDocument({ data: buf, isEvalSupported: false }).promise
   const pages = []
   for (let i = 1; i <= doc.numPages; i++) {
     const content = await (await doc.getPage(i)).getTextContent()
