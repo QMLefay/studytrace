@@ -37,9 +37,13 @@ export function useStore() {
       if (legacyKey) {
         loaded.settings.geminiKeySealed = await sealSecret(legacyKey)
         delete loaded.settings.geminiKey
-        await saveState(loaded)
       }
-      try { localStorage.removeItem('studytrace.v1') } catch { /* ignore */ } // old plain-text copy
+      const raw = await loadState()
+      if (raw && (raw.schema !== 2 || legacyKey)) {
+        // migrate older data: write it to the new stores *before* dropping the old copy
+        await saveState(loaded)
+        try { localStorage.removeItem('studytrace.v1') } catch { /* ignore */ }
+      }
       const key = await openSecret(loaded.settings.geminiKeySealed)
       if (alive) { setStateRaw(loaded); setGeminiKeyRaw(key) }
     })()
