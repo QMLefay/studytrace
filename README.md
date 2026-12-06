@@ -6,7 +6,9 @@
 
 StudyTrace is more than an LLM wrapper. The LLM only writes the study material. Deciding *what you know* and *what to study next* is done by **TopicTrace**, a knowledge-tracing model trained here on 337k real student answers. A spaced-repetition scheduler then plans every review backward from your exam date.
 
-<!-- screenshots -->
+| Mastery map and exam plan | Quiz with explanations |
+|---|---|
+| ![Course dashboard](docs/mastery_after_session.png) | ![Quiz](docs/quiz.png) |
 
 ## What it does
 
