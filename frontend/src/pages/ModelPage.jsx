@@ -51,14 +51,14 @@ export default function ModelPage() {
           <h3>{TITLES[k][0]}</h3>
           <p className="hint" style={{ margin: '4px 0 14px' }}>{TITLES[k][1]}</p>
           <table>
-            <thead><tr><th>Model</th><th>Topic IDs</th><th style={{ textAlign: 'right' }}>AUC</th><th style={{ textAlign: 'right' }}>Accuracy</th></tr></thead>
+            <thead><tr><th>Model</th><th className="col-opt">Topic IDs</th><th style={{ textAlign: 'right' }}>AUC</th><th className="col-opt" style={{ textAlign: 'right' }}>Accuracy</th></tr></thead>
             <tbody>
               {card[k].map(r => (
                 <tr key={r.model} className={r.model.includes('ours') ? 'ours' : ''}>
                   <td>{r.model}</td>
-                  <td className="muted">{r.uses_skill_ids ? 'Required' : 'Not used'}</td>
-                  <td className="num" style={{ textAlign: 'right' }}>{r.auc.toFixed(3)} <span className="hint">± {r.auc_std.toFixed(3)}</span></td>
-                  <td className="num" style={{ textAlign: 'right' }}>{r.acc.toFixed(3)}</td>
+                  <td className="muted col-opt">{r.uses_skill_ids ? 'Required' : 'Not used'}</td>
+                  <td className="num" style={{ textAlign: 'right' }}>{r.auc.toFixed(3)} <span className="hint nowrap-sm">± {r.auc_std.toFixed(3)}</span></td>
+                  <td className="num col-opt" style={{ textAlign: 'right' }}>{r.acc.toFixed(3)}</td>
                 </tr>
               ))}
             </tbody>

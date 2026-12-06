@@ -224,7 +224,7 @@ th:last-child, td:last-child { padding-right: 0; }
 .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: .8rem; color: var(--muted); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend i { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }
-.map-wrap { overflow-x: auto; margin: 0 -24px; padding: 6px 24px 4px; }
+.map-wrap { padding: 6px 0 4px; }
 .node { cursor: pointer; }
 .node rect.box { transition: stroke .15s, filter .15s; }
 .node:hover rect.box { filter: drop-shadow(0 3px 10px var(--glow)); }
@@ -448,3 +448,27 @@ h2 + .setting-row, .spread + .setting-row { border-top: none; padding-top: 0; }
 }
 @media (max-width: 600px) { .float-chip { font-size: .72rem; padding: 6px 9px; } .chip-b { right: 4px; } }
 .course-card > .spread:first-child { flex-wrap: nowrap; }
+
+/* never scroll sideways: everything fits the viewport width */
+html, body { overflow-x: clip; max-width: 100%; }
+#root, .container, .card { min-width: 0; }
+img, svg, canvas, video { max-width: 100%; }
+.q-text, .topic-name, .answer, .flip-face p, h1, h2, h3 { overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .nav a { padding: 6px 8px; }
+  .topbar-inner { padding: 0 14px; }
+  .container { padding-left: 14px; padding-right: 14px; }
+  .float-chip { max-width: calc(100% - 16px); }
+  .chip-a { left: 0; } .chip-c { left: 4px; }
+  .grade { grid-template-columns: 1fr; }
+  .format-stats { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  .col-opt { display: none; }
+  .results td, .results th { font-size: .84rem; }
+}
+@media (max-width: 380px) {
+  .brand { font-size: 0; gap: 0; }
+  .nav a { padding: 6px 7px; font-size: .84rem; }
+  .theme-toggle { width: 32px; height: 32px; }
+}
