@@ -1,1 +1,103 @@
-# StudyTrace (work in progress)
+# StudyTrace 📚
+
+**Upload your lecture notes. Get flashcards, quizzes and an exam plan that adapts to what you actually know.**
+
+🔗 **Live app:** _deploying soon_ · Free, no sign-up, and your progress stays in your browser.
+
+StudyTrace is more than an LLM wrapper. The LLM only writes the study material. Deciding *what you know* and *what to study next* is done by **TopicTrace**, a knowledge-tracing model trained here on 337k real student answers. A spaced-repetition scheduler then plans every review backward from your exam date.
+
+<!-- screenshots -->
+
+## What it does
+
+1. **Upload** a PDF, PPTX, TXT or Markdown file and set your exam date.
+2. **Gemini** splits the material into topics with prerequisites, flashcards and multiple-choice questions, constrained to a JSON schema.
+3. **Study.** Every answer goes to TopicTrace, which predicts the probability that you'll answer the next question on each topic correctly.
+4. **Mastery map.** A prerequisite graph is coloured solid / shaky / weak, so you can see where the gaps are.
+5. **Exam-date plan.** Each day's session goes to the topics where a review today raises your *exam-day* recall the most.
+
+## The ML part
+
+### Problem: classic knowledge tracing can't handle new topics
+
+DKT ([Piech et al., 2015](https://arxiv.org/abs/1506.05908)) and SAKT ([Pandey & Karypis, 2019](https://arxiv.org/abs/1907.06837)) learn an embedding per skill ID. In this app, every uploaded course is made of topics the model has **never seen**, so those embeddings don't exist.
+
+### TopicTrace: skill-agnostic attentive knowledge tracing
+
+TopicTrace never sees a topic ID. To predict an answer on topic *j*, each past answer *i* is described only by its **relation** to *j*:
+
+* was answer *i* correct?
+* was it on the **same topic** as *j*?
+* how long ago was it (log-bucketed distance)?
+
+Attention keys and values are learned embeddings of these 36 relation types. Queries come from ID-free features of the target (attempts and accuracy on the same topic, overall and recent accuracy, outcome of the last same-topic attempt, gap since it). Because relation-type embeddings are shared, attention is computed as O(L²) scalar look-ups rather than O(L²·d) tensors. The model has ~20k parameters, so it trains in minutes on a CPU and serves predictions in milliseconds.
+
+The attention weights are also used for explanations: the app can point to the past answers that most influenced each prediction.
+
+### Evaluation
+
+Data: [ASSISTments 2009–2010 skill builder](https://sites.google.com/site/assistmentsdata/home/2009-2010-assistment-data). Rows without a skill and the known duplicate rows were removed, leaving 337,559 interactions from 3,884 students on 123 skills. Students are split 70/10/20 into train/validation/test. Every model is scored on the same positions (every answer after a student's first), with early stopping on validation AUC.
+
+Two settings:
+
+* **Standard:** test students are new, but all skills appear in training. This is the usual KT benchmark.
+* **New topic:** 20% of skills are removed from training entirely, and test predictions are scored **only on those unseen skills**. This is the situation the app is actually in.
+
+<!-- results -->
+
+### Spaced repetition backward from the exam date
+
+Each topic has a memory stability *S* (in days), replayed from its review history in the style of FSRS / Ebbinghaus. Recall decays as `exp(-Δt / S)`. A successful review at low recall grows *S* the most, and a failure shrinks it. Predicted exam-day recall is `p_TopicTrace × exp(-days_until_exam / S)`. The planner:
+
+* introduces new topics in prerequisite order across the first 60% of the time left,
+* caps review intervals at half the remaining days, so the last review lands before the exam,
+* fills each day's slots with the topics whose exam-day recall gains most from a review today,
+* and on the day before the exam schedules a final pass over everything.
+
+## Architecture
+
+```
+React + Vite (localStorage) ──► FastAPI ──► pypdf / python-pptx ──► Gemini (JSON schema)
+                                  │
+                                  ├──► TopicTrace (PyTorch, CPU) → mastery per topic
+                                  └──► Scheduler → day-by-day plan until the exam
+```
+
+Everything ships as a single Docker image on Hugging Face Spaces (free CPU tier). A GitHub Action deploys every push to `main`.
+
+## Run it yourself
+
+```bash
+# 1. train (about 1 hour on a laptop CPU for all models and seeds)
+pip install -r requirements-train.txt
+mkdir -p data && curl -L -o data/assist2009_raw.csv <ASSISTments 2009 skill_builder_data.csv URL>
+python -m ml.train --data data/assist2009_raw.csv --out results
+python -m ml.summarize
+
+# 2. run the app
+cd frontend && npm install && npx vite build && cd ..
+GEMINI_API_KEY=... uvicorn backend.main:app --port 7860
+```
+
+Or with Docker: `docker build -t studytrace . && docker run -p 7860:7860 -e GEMINI_API_KEY=... studytrace`
+
+## Repository layout
+
+| Path | What's in it |
+|---|---|
+| `ml/data.py` | ASSISTments loading, cleaning, student and skill splits |
+| `ml/models.py` | DKT, SAKT and TopicTrace |
+| `ml/train.py` | Baselines (per-skill mean, PFA, ID-free LR), training, both evaluation settings |
+| `backend/` | FastAPI app: file extraction, Gemini generation, model inference, scheduler |
+| `frontend/` | React app: upload, study sessions, mastery map, plan |
+| `results/` | Metrics and the trained TopicTrace weights served by the app |
+
+## Limitations
+
+* ASSISTments is middle-school maths, and university lecture topics are a domain shift. The new-topic benchmark tests transfer across skills, not across subjects.
+* The 2009 dataset has no timestamps, so the model learns from answer order. Time-based forgetting is handled by the scheduler's stability model, which uses standard FSRS-style dynamics rather than being fitted to this data.
+* Flashcard self-grades ("I knew it") are noisier than quiz answers but are counted the same.
+
+## License
+
+MIT

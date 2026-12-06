@@ -70,7 +70,7 @@ export default function Course({ course, store }) {
                       <td>{m.name}<div className="muted small">{m.reviews} answer{m.reviews === 1 ? '' : 's'}</div></td>
                       <td>
                         {m.status === 'new' ? <span className="muted small">Model estimate once you start: {Math.round(m.p_now * 100)}%</span> : (
-                          <div className="bar" title={`Predicted by TopicTrace from your last ${course.history.length} answers`}>
+                          <div className="bar" title={'Predicted by TopicTrace. Most influenced by: ' + (m.evidence || []).map(i => course.history[i]).filter(Boolean).map(h => `${h.topic} (${h.correct ? 'right' : 'wrong'})`).join(', ')}>
                             <div className={`fill ${m.status}`} style={{ width: `${m.p_now * 100}%` }} />
                             <span>{Math.round(m.p_now * 100)}%</span>
                           </div>

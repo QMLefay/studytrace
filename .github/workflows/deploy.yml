@@ -34,6 +34,10 @@ jobs:
               ignore_patterns=[".git/*", ".github/*", "data/*", "runs/*", "frontend/node_modules/*", "frontend/dist/*"],
               commit_message=f"Deploy {os.environ.get('GITHUB_SHA', '')[:7]}",
           )
+          # Spaces read their config from README front matter
+          header = "---\ntitle: StudyTrace\nemoji: 📚\ncolorFrom: blue\ncolorTo: green\nsdk: docker\napp_port: 7860\npinned: false\nlicense: mit\nshort_description: Adaptive exam prep with a trained knowledge-tracing model\n---\n\n"
+          api.upload_file(path_or_fileobj=(header + open("README.md").read()).encode(), path_in_repo="README.md",
+                          repo_id=repo, repo_type="space", commit_message="Space config")
           print(f"Deployed: https://huggingface.co/spaces/{repo}")
           print(f"App URL:  https://{user.lower()}-studytrace.hf.space")
           PY
