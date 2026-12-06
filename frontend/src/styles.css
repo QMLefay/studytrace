@@ -82,3 +82,18 @@ td { padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: mi
 .prose p { color: #323f4b; }
 .results tr.ours td { background: #eaf1fd; font-weight: 600; }
 hr { border: none; border-top: 1px solid var(--line); margin: 20px 0; }
+@media (max-width: 600px) {
+  .nav { padding: 10px 14px; }
+  .brand { font-size: 1rem; }
+  .nav nav a { margin-left: 10px; font-size: .88rem; }
+  .container { padding: 16px 12px 40px; }
+  .card { padding: 16px; }
+  h1 { font-size: 1.5rem; }
+  .topics th:nth-child(3), .topics td:nth-child(3) { display: none; }
+  .topics td, .topics th { padding: 8px 4px; }
+  .topics button { padding: 6px 10px; font-size: .85rem; }
+  .bar { min-width: 70px; }
+  .big { width: 100%; }
+}
+.nav nav a { white-space: nowrap; }
+@media (max-width: 600px) { .hide-sm { display: none; } }

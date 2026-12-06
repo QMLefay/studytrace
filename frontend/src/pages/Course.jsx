@@ -63,13 +63,13 @@ export default function Course({ course, store }) {
             <section className="card">
               <h2>Topics</h2>
               <table className="topics">
-                <thead><tr><th>Topic</th><th>Chance you answer the next question right</th><th>Status</th><th /></tr></thead>
+                <thead><tr><th>Topic</th><th title="TopicTrace's predicted probability that you answer the next question on this topic correctly">Next-answer chance</th><th>Status</th><th /></tr></thead>
                 <tbody>
                   {data.mastery.map(m => (
                     <tr key={m.name}>
                       <td>{m.name}<div className="muted small">{m.reviews} answer{m.reviews === 1 ? '' : 's'}</div></td>
                       <td>
-                        {m.status === 'new' ? <span className="muted small">Model estimate once you start: {Math.round(m.p_now * 100)}%</span> : (
+                        {m.status === 'new' ? <span className="muted small" title="TopicTrace's prior for a topic you haven't practised yet, based on your other answers">~{Math.round(m.p_now * 100)}% (not started)</span> : (
                           <div className="bar" title={'Predicted by TopicTrace. Most influenced by: ' + (m.evidence || []).map(i => course.history[i]).filter(Boolean).map(h => `${h.topic} (${h.correct ? 'right' : 'wrong'})`).join(', ')}>
                             <div className={`fill ${m.status}`} style={{ width: `${m.p_now * 100}%` }} />
                             <span>{Math.round(m.p_now * 100)}%</span>

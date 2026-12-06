@@ -38,7 +38,7 @@ export default function App() {
       <header className="nav">
         <a href="#/" className="brand"><span className="logo">✓</span> StudyTrace</a>
         <nav>
-          <a href="#/">My courses</a>
+          <a href="#/" className="hide-sm">My courses</a>
           <a href="#/model">How it works</a>
           <a href="#/settings">Settings</a>
         </nav>
