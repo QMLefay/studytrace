@@ -447,3 +447,4 @@ h2 + .setting-row, .spread + .setting-row { border-top: none; padding-top: 0; }
   .hero-scene canvas { height: 340px !important; }
 }
 @media (max-width: 600px) { .float-chip { font-size: .72rem; padding: 6px 9px; } .chip-b { right: 4px; } }
+.course-card > .spread:first-child { flex-wrap: nowrap; }
