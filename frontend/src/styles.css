@@ -472,3 +472,47 @@ img, svg, canvas, video { max-width: 100%; }
   .nav a { padding: 6px 7px; font-size: .84rem; }
   .theme-toggle { width: 32px; height: 32px; }
 }
+
+/* ------------------------------------------------------------------ mock exam */
+.length-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.length-opt { font: inherit; text-align: left; display: grid; gap: 2px; padding: 14px 16px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); color: var(--ink); cursor: pointer; transition: border-color .15s, transform .2s var(--ease), box-shadow .2s; }
+.length-opt:hover:not(:disabled) { border-color: var(--accent); transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+.length-opt b { font-size: 1rem; }
+.length-opt .num { font-size: 1.4rem; font-weight: 650; letter-spacing: -0.02em; }
+.mock-history { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.mock-history > div { display: grid; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.mock-history .num { font-weight: 650; }
+.exam { max-width: 760px; margin: 0 auto; }
+.exam-bar { position: sticky; top: 66px; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; margin-bottom: 12px; }
+.timer { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; font-size: 1.05rem; }
+.timer.low { color: var(--weak); animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .55; } }
+.q-nav { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.q-dot { font: inherit; font-size: .78rem; font-weight: 600; width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--muted); cursor: pointer; position: relative; }
+.q-dot.done { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.q-dot.on { border-color: var(--ink); color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.q-dot.flag::after { content: ''; position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--shaky); }
+.flag-btn { margin-left: auto; font-size: .8rem; color: var(--muted); }
+.flag-btn.on { color: var(--shaky); }
+.option.picked { border-color: var(--accent); background: var(--accent-soft); }
+.option.picked .letter { background: var(--accent); color: var(--surface); }
+.exam-results { max-width: 900px; margin: 0 auto; }
+.result-hero { display: flex; gap: 24px; align-items: center; padding: 26px 28px; }
+.grade-ring { --p: 0; flex: none; width: 96px; height: 96px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--accent) calc(var(--p) * 360deg), var(--surface-2) 0); animation: pop .7s var(--ease) both; }
+.grade-ring span { width: 76px; height: 76px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; font-size: 2rem; font-weight: 700; letter-spacing: -0.03em; }
+.result-score { font-size: 1.9rem; font-weight: 680; letter-spacing: -0.03em; margin: 4px 0; }
+.result-score span { font-size: 1rem; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+.fix-list { display: grid; gap: 8px; }
+.fix-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.topic-bar { grid-template-columns: minmax(0, 150px) 1fr 44px; }
+.topic-bar > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.review-list { padding: 0; margin: 12px 0 0; list-style: none; display: grid; gap: 4px; }
+.review-item { padding: 14px 0; border-bottom: 1px solid var(--line); display: grid; gap: 8px; }
+.review-item:last-child { border-bottom: none; }
+.review-q { font-weight: 550; }
+.review-item .point { cursor: default; align-items: center; }
+@media (max-width: 600px) {
+  .length-grid { grid-template-columns: 1fr; }
+  .result-hero { flex-direction: column; text-align: center; }
+  .exam-bar { top: 62px; }
+}

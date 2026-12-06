@@ -139,11 +139,16 @@ export default function Course({ course, store }) {
             {course.source && <span className="hide-sm">· from {course.source}</span>}
           </div>
         </div>
-        {todayPlan ? (
-          <button className="btn btn-primary btn-lg" onClick={() => study(todayPlan.topics.map(t => t.name))}>
-            <Icon name="play" size={16} /> Start today's session
+        <div className="row">
+          <button className="btn btn-lg" onClick={() => go(`/exam/${course.id}`)}>
+            <Icon name="file" size={16} /> Mock exam
           </button>
-        ) : data && <span className="badge solid">Today's plan is done</span>}
+          {todayPlan ? (
+            <button className="btn btn-primary btn-lg" onClick={() => study(todayPlan.topics.map(t => t.name))}>
+              <Icon name="play" size={16} /> Start today's session
+            </button>
+          ) : data && <span className="badge solid">Today's plan is done</span>}
+        </div>
       </div>
 
       {err && <div className="alert alert-error" style={{ marginBottom: 20 }}><Icon name="info" size={16} />{err}</div>}

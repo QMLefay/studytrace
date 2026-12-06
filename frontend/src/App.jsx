@@ -3,6 +3,7 @@ import { useStore } from './store.js'
 import Home from './pages/Home.jsx'
 import Course from './pages/Course.jsx'
 import Study from './pages/Study.jsx'
+import Exam from './pages/Exam.jsx'
 import ModelPage from './pages/ModelPage.jsx'
 import Settings from './pages/Settings.jsx'
 import Icon, { Logo } from './components/Icon.jsx'
@@ -47,6 +48,7 @@ export default function App() {
     const course = parts[1] ? store.state.courses.find(c => c.id === parts[1]) : null
     if (parts[0] === 'course' && course) page = <Course course={course} store={store} />
     else if (parts[0] === 'study' && course) page = <Study course={course} store={store} topics={params.get('topics')} />
+    else if (parts[0] === 'exam' && course) page = <Exam course={course} store={store} />
     else if (parts[0] === 'model') page = <ModelPage />
     else if (parts[0] === 'settings') page = <Settings store={store} />
     else page = <Home store={store} />
